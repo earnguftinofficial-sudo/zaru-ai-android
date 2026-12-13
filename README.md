@@ -14,3 +14,5 @@ GitHub Actions runs `assembleDebug` on pushes to `main`. Download the `zaru-debu
 
 ## Device notes
 A first online request requires internet and a valid provider endpoint/key. Offline speech recognition and Urdu voices depend on Android language packs. A successful CI build confirms compilation, not runtime/model performance on every phone.
+
+Build workflow trigger enabled; see Actions for the APK artifact.
