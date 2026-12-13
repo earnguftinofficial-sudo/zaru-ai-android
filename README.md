@@ -1,18 +1,16 @@
-# ZARU AI Android
+# ZARU AI — Offline Android build
 
-ZARU AI is an Android chat app foundation with a configurable OpenAI-compatible online provider. The app is designed so a true on-device GGUF runtime can be added as a separate provider without changing the chat UI.
+This repository builds an Android chat app using the official **llama.cpp Android GGUF inference engine**. It does not use an API key, cloud chat endpoint, or remote inference service.
 
-## Current status
-- Android app shell and chat interface.
-- Optional OpenAI-compatible API mode; endpoint, model and key are configured on the device.
-- GitHub Actions debug APK build.
-- **Local/offline LLM inference is not yet integrated.** The app must not claim offline AI until the native model runtime and a compatible model are included and device-tested.
-- API keys are stored only in the app's private preferences. Do not commit keys to GitHub.
+## Important model requirement
+The APK contains the native inference engine, **not the language model weights**. Before chatting offline, download a compatible GGUF instruct model while connected to Wi-Fi, then open the app and select that .gguf file using the model picker. Once the model is stored on the phone, airplane mode can be enabled and inference runs locally.
+
+For this device class, start with a small 0.5B–1B parameter quantized GGUF model (Q4). Larger models may be slow or run out of memory. The first model download requires internet; the actual chat generation after model loading does not.
 
 ## Build
-GitHub Actions runs `assembleDebug` on pushes to `main`. Download the `zaru-debug-apk` artifact from the Actions run.
+GitHub Actions builds the official llama.cpp Android example against its native Android inference library and uploads an APK artifact named `zaru-ai-offline-debug-apk`.
 
-## Device notes
-A first online request requires internet and a valid provider endpoint/key. Offline speech recognition and Urdu voices depend on Android language packs. A successful CI build confirms compilation, not runtime/model performance on every phone.
+Open the Actions tab, select the latest successful **ZARU AI Offline APK** run, and download the artifact.
 
-Build workflow trigger enabled; see Actions for the APK artifact.
+## Honest status
+A successful CI build proves that the Android project compiles. It does not prove performance on every phone. Test model loading and generation on the target device. The upstream example currently asks the user to select a GGUF model from device storage.
