@@ -2,12 +2,12 @@ package ai.zaru.lite
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.content.Context
-import android.graphics.Typeface
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,59 +17,92 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private lateinit var transcript: LinearLayout
+    private lateinit var scroll: ScrollView
     private lateinit var input: EditText
     private lateinit var send: Button
     private lateinit var status: TextView
-    private val messages = JSONArray()
+    private var messages = JSONArray()
     private var busy = false
     private val prefs by lazy { getSharedPreferences("zaru_lite", MODE_PRIVATE) }
+
     private fun endpoint() = prefs.getString("endpoint", "") ?: ""
     private fun token() = prefs.getString("token", "") ?: ""
+    private fun welcome() = "السلام علیکم! میں Karaboz AI ہوں۔ آپ مجھ سے اردو، انگریزی یا دوسری زبانوں میں بات کر سکتے ہیں۔"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = 0xff101827.toInt()
         window.navigationBarColor = 0xff101827.toInt()
+        messages = try { JSONArray(prefs.getString("history", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         buildUi()
-        addBubble("السلام علیکم! میں ZARU ہوں۔ آپ مجھ سے اردو یا انگریزی میں بات کر سکتے ہیں۔", false)
+        if (messages.length() == 0) {
+            addBubble(welcome(), false)
+        } else {
+            for (i in 0 until messages.length()) {
+                val item = messages.optJSONObject(i) ?: continue
+                val role = item.optString("role")
+                if (role == "user" || role == "assistant") addBubble(item.optString("content"), role == "user")
+            }
+        }
+        status.text = if (endpoint().isBlank()) "شروع کرنے کے لیے سرور سیٹ کریں" else "سرور محفوظ ہے"
         if (endpoint().isBlank()) showSetup()
     }
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xfff4f6fa.toInt())
+            setBackgroundColor(0xfff3f5f9.toInt())
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(18, 14, 18, 14)
+            setPadding(16, 12, 16, 12)
             setBackgroundColor(0xff101827.toInt())
         }
-        val title = TextView(this).apply {
-            text = "ZARU"
-            textSize = 23f
+        val mark = TextView(this).apply {
+            text = "K"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(0xff101827.toInt())
+            setBackgroundColor(0xff68d8f2.toInt())
+        }
+        header.addView(mark, LinearLayout.LayoutParams(44, 44))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 8, 0) }
+        heading.addView(TextView(this).apply {
+            text = "Karaboz AI"
+            textSize = 21f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(-1)
-        }
+        })
+        heading.addView(TextView(this).apply {
+            text = "آپ کا ذہین معاون"
+            textSize = 11f
+            setTextColor(0xffb9c6d8.toInt())
+        })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         val settings = Button(this).apply {
             text = "سرور"
             setOnClickListener { showSetup() }
         }
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        val fresh = Button(this).apply {
+            text = "نئی گفتگو"
+            setOnClickListener { clearConversation() }
+        }
         header.addView(settings)
+        header.addView(fresh)
         root.addView(header)
 
         status = TextView(this).apply {
-            text = "اپنے ZARU سرور سے رابطہ کریں"
+            text = "سرور سے رابطہ نہیں ہوا"
             textSize = 12f
-            setTextColor(0xff5d6878.toInt())
-            setPadding(16, 8, 16, 8)
+            setTextColor(0xff536174.toInt())
+            setPadding(16, 9, 16, 9)
         }
         root.addView(status)
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        scroll = ScrollView(this).apply { isFillViewport = true }
         transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 8, 12, 12)
@@ -89,6 +122,7 @@ class MainActivity : Activity() {
             minLines = 1
             maxLines = 4
             setPadding(12, 8, 12, 8)
+            setBackgroundColor(0xfff0f3f8.toInt())
         }
         send = Button(this).apply {
             text = "بھیجیں"
@@ -113,9 +147,30 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = if (user) Gravity.START else Gravity.END
             setPadding(0, 5, 0, 5)
-            addView(bubble, LinearLayout.LayoutParams(-2, -2).apply { width = (resources.displayMetrics.widthPixels * .82f).toInt() })
+            addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
+                width = (resources.displayMetrics.widthPixels * .82f).toInt()
+            })
         }
         transcript.addView(row)
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun persistHistory() {
+        prefs.edit().putString("history", messages.toString()).apply()
+    }
+
+    private fun clearConversation() {
+        if (busy) return
+        AlertDialog.Builder(this)
+            .setTitle("نئی گفتگو")
+            .setMessage("کیا پچھلی گفتگو صاف کرنی ہے؟")
+            .setNegativeButton("نہیں", null)
+            .setPositiveButton("صاف کریں") { _, _ ->
+                messages = JSONArray()
+                transcript.removeAllViews()
+                addBubble(welcome(), false)
+                persistHistory()
+            }.show()
     }
 
     private fun showSetup() {
@@ -124,43 +179,89 @@ class MainActivity : Activity() {
             setPadding(20, 8, 20, 0)
         }
         val url = EditText(this).apply {
-            hint = "مثال: https://your-secure-zaru-host"
+            hint = "https://your-karaboz-host"
             setSingleLine(true)
             setText(endpoint())
         }
         val key = EditText(this).apply {
-            hint = "اختیاری: رسائی کی کلید"
+            hint = "آپ کی API خفیہ کلید"
             setSingleLine(true)
             setText(token())
         }
-        box.addView(TextView(this).apply { text = "آپ کے ZARU سرور کا پتہ" })
+        box.addView(TextView(this).apply { text = "API سرور کا HTTPS پتہ (آخر میں / نہ لگائیں)" })
         box.addView(url)
-        box.addView(TextView(this).apply { text = "سرور کی خفیہ کلید (اگر ہو)" })
+        box.addView(TextView(this).apply { text = "API خفیہ کلید — فون میں محفوظ رہے گی" })
         box.addView(key)
-        AlertDialog.Builder(this)
-            .setTitle("ZARU سرور سیٹ کریں")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Karaboz سرور سیٹ کریں")
             .setView(box)
-            .setPositiveButton("محفوظ کریں") { _, _ ->
-                prefs.edit().putString("endpoint", url.text.toString().trim().trimEnd('/'))
-                    .putString("token", key.text.toString().trim()).apply()
-                status.text = if (endpoint().isBlank()) "سرور کا پتہ درکار ہے" else "سرور محفوظ ہو گیا"
+            .setPositiveButton("محفوظ کریں", null)
+            .setNeutralButton("رابطہ چیک", null)
+            .setNegativeButton("بند کریں", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val address = url.text.toString().trim().trimEnd('/')
+                val secret = key.text.toString().trim()
+                if (!address.startsWith("https://", true)) {
+                    Toast.makeText(this, "محفوظ رابطے کے لیے HTTPS پتہ درج کریں", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (secret.isBlank()) {
+                    Toast.makeText(this, "API خفیہ کلید درج کریں", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                prefs.edit().putString("endpoint", address).putString("token", secret).apply()
+                status.text = "سرور کی ترتیبات محفوظ ہو گئیں"
+                dialog.dismiss()
             }
-            .setNegativeButton("بعد میں", null)
-            .show()
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                testServer(url.text.toString().trim().trimEnd('/'))
+            }
+        }
+        dialog.show()
+    }
+
+    private fun testServer(address: String) {
+        if (!address.startsWith("https://", true)) {
+            Toast.makeText(this, "HTTPS سرور کا پتہ درج کریں", Toast.LENGTH_LONG).show()
+            return
+        }
+        status.text = "سرور چیک ہو رہا ہے..."
+        thread {
+            var result = "سرور سے رابطہ نہیں ہو سکا"
+            try {
+                val conn = (URL(address + "/health").openConnection() as HttpURLConnection)
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 12000
+                conn.readTimeout = 12000
+                val code = conn.responseCode
+                result = if (code in 200..299) "سرور دستیاب ہے (HTTP $code)" else "سرور نے HTTP $code دیا"
+                conn.disconnect()
+            } catch (e: Exception) {
+                result = e.message ?: result
+            }
+            runOnUiThread {
+                status.text = result
+                Toast.makeText(this, result, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || busy) return
-        if (endpoint().isBlank()) { showSetup(); return }
+        if (endpoint().isBlank() || token().isBlank()) { showSetup(); return }
         addBubble(prompt, true)
         input.setText("")
         messages.put(JSONObject().put("role", "user").put("content", prompt))
+        persistHistory()
         busy = true
         send.isEnabled = false
-        status.text = "ZARU جواب تیار کر رہا ہے..."
+        status.text = "Karaboz جواب تیار کر رہا ہے..."
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(input.windowToken, 0)
+
         thread {
             var answer: String? = null
             var error: String? = null
@@ -171,9 +272,9 @@ class MainActivity : Activity() {
                 conn.readTimeout = 120000
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
-                if (token().isNotBlank()) conn.setRequestProperty("Authorization", "Bearer " + token())
+                conn.setRequestProperty("Authorization", "Bearer " + token())
                 val payload = JSONObject()
-                    .put("model", "zaru")
+                    .put("model", "karaboz")
                     .put("messages", messages)
                     .put("temperature", 0.7)
                     .put("stream", false)
@@ -185,16 +286,19 @@ class MainActivity : Activity() {
                 answer = JSONObject(body).getJSONArray("choices").getJSONObject(0)
                     .getJSONObject("message").getString("content")
                 messages.put(JSONObject().put("role", "assistant").put("content", answer))
+                // Keep the most recent 60 turns to avoid unbounded local history.
+                while (messages.length() > 120) messages.remove(0)
+                persistHistory()
                 conn.disconnect()
             } catch (e: Exception) {
                 error = e.message ?: "رابطہ نہیں ہو سکا"
-                // Do not keep a failed turn in the conversation history.
                 if (messages.length() > 0) messages.remove(messages.length() - 1)
+                persistHistory()
             }
             runOnUiThread {
                 if (answer != null) addBubble(answer!!, false)
-                else addBubble("رابطے میں مسئلہ: $error\nسرور کا پتہ اور انٹرنیٹ چیک کریں۔", false)
-                status.text = if (answer != null) "منسلک" else "سرور سے رابطہ نہیں ہوا"
+                else addBubble("رابطے میں مسئلہ: $error\nسرور کا پتہ، API کلید اور انٹرنیٹ چیک کریں۔", false)
+                status.text = if (answer != null) "Karaboz سے رابطہ قائم ہے" else "سرور سے رابطہ نہیں ہوا"
                 busy = false
                 send.isEnabled = true
             }
