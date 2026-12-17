@@ -1,28 +1,26 @@
 # Karaboz AI for Android
 
-Karaboz AI is an Urdu-first Android chat client for the user's existing OpenAI-compatible Karaboz API.
+Karaboz AI is an Urdu-first native Android client for the Karaboz API running on the same Android phone in Termux.
 
-## What the APK includes
+## Automatic local connection
 
-- Native Android chat screen with Urdu-first layout.
-- HTTPS server address and private API-key settings.
-- Server health check using `GET /health`.
-- Chat requests to `POST /v1/chat/completions`.
-- Local conversation history and a clear-chat action.
-- API credentials remain on the device in app-private preferences; they are not embedded in the APK or committed to GitHub.
+The app defaults to `http://localhost:8000`. This is the local Termux `app_server.py` proxy. That proxy serves the web UI and forwards chat requests to the authenticated API on port 8080 using the API key stored privately in Termux. Therefore the APK does not contain or need the API key, and no public Cloudflare URL is needed when the app and Termux are on the same phone.
 
-## Connect your Karaboz API
+Keep these Termux services running:
+- `app_server.py` on port 8000
+- Karaboz API on port 8080
+- the configured local AI engine/upstream (for example Qwen on port 8081)
 
-1. Install the APK.
-2. Open **سرور**.
-3. Enter your public HTTPS API base URL (without a trailing slash), for example your Cloudflare HTTPS hostname.
-4. Enter the private API key stored on your owner phone.
-5. Tap **رابطہ چیک**, then **محفوظ کریں**.
+The app uses `GET /` on the local proxy for a connection check and `POST /v1/chat/completions` for chat. Settings also accepts an external HTTPS API endpoint; an API key is required only for that direct external connection.
 
-The app calls `/health` to check availability and sends authenticated requests to `/v1/chat/completions`.
+## Features
 
-**Security:** Never put the API key in source code, GitHub Actions files, or a publicly shared APK. Use HTTPS only. The API key is stored locally in the app's private preferences. For a public multi-user launch, issue separate revocable keys per user rather than sharing the owner key.
+- Urdu-first native chat UI.
+- Local Termux proxy configured by default.
+- No API key embedded in the APK or committed to GitHub.
+- Complete-answer system guidance and local conversation history.
+- Cleartext networking is allowed only for localhost; external endpoints must use HTTPS.
 
 ## Build
 
-GitHub Actions builds the debug APK on every push to `main`, and can also be started manually from the Actions tab. The resulting artifact is named `karaboz-ai-apk`.
+GitHub Actions builds a debug APK on every push to `main`. The artifact is named `karaboz-ai-apk`.
