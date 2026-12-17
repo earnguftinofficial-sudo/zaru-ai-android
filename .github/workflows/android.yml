@@ -1,4 +1,4 @@
-name: ZARU Android APKs
+name: Karaboz AI Android APK
 
 on:
   push:
@@ -9,13 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  build-android:
+  build-karaboz:
+    name: Build Karaboz APK
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout ZARU
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -24,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -34,32 +35,18 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build ZARU Lite client
+      - name: Build debug APK
         run: gradle --no-daemon :lite:assembleDebug
 
-      - name: Upload ZARU Lite APK
+      - name: Verify APK exists
+        run: test -s lite/build/outputs/apk/debug/lite-debug.apk
+
+      - name: Upload Karaboz APK
         uses: actions/upload-artifact@v4
         with:
-          name: zaru-lite-debug-apk
+          name: karaboz-ai-apk
           path: lite/build/outputs/apk/debug/lite-debug.apk
           if-no-files-found: error
-          retention-days: 14
-
-      - name: Get official llama.cpp Android inference sample
-        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git llama.cpp
-
-      - name: Build llama.cpp Android sample (engine test only)
-        working-directory: llama.cpp/examples/llama.android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug
-
-      - name: Upload llama.cpp engine test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: zaru-owner-engine-test-apk
-          path: llama.cpp/examples/llama.android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
