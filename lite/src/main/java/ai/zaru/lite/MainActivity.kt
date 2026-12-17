@@ -25,7 +25,7 @@ class MainActivity : Activity() {
     private var busy = false
     private val prefs by lazy { getSharedPreferences("zaru_lite", MODE_PRIVATE) }
 
-    private fun endpoint() = prefs.getString("endpoint", "http://localhost:8000") ?: "http://localhost:8000"
+    private fun endpoint() = (prefs.getString("endpoint", null) ?: "").ifBlank { "http://localhost:8000" }
     private fun token() = prefs.getString("token", "") ?: ""
     private fun isLocalProxy(address: String): Boolean {
         return try {
