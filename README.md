@@ -1,20 +1,28 @@
-# ZARU AI
+# Karaboz AI for Android
 
-ZARU is being developed as a two-part Android system:
+Karaboz AI is an Urdu-first Android chat client for the user's existing OpenAI-compatible Karaboz API.
 
-- **Owner / Host phone:** keeps the GGUF model on the owner's storage and performs inference locally.
-- **ZARU Lite:** a small chat client for a friend's phone. It sends chat requests to the owner's host API; it does not contain or download the GGUF model.
+## What the APK includes
 
-## Current build status
+- Native Android chat screen with Urdu-first layout.
+- HTTPS server address and private API-key settings.
+- Server health check using `GET /health`.
+- Chat requests to `POST /v1/chat/completions`.
+- Local conversation history and a clear-chat action.
+- API credentials remain on the device in app-private preferences; they are not embedded in the APK or committed to GitHub.
 
-The `lite/` Android application is the first client milestone. It provides an Urdu-first chat screen and connects to an OpenAI-compatible endpoint at `/v1/chat/completions`. The endpoint URL and optional bearer token are configured in the app's Server dialog.
+## Connect your Karaboz API
 
-**Important:** The Lite APK is a client only. It does not make the owner's Android phone a public server. The owner-side Android host service, GGUF loading from the memory card, secure internet reachability, authentication, and end-to-end device testing still need to be implemented and verified. Do not share an unauthenticated public endpoint.
+1. Install the APK.
+2. Open **سرور**.
+3. Enter your public HTTPS API base URL (without a trailing slash), for example your Cloudflare HTTPS hostname.
+4. Enter the private API key stored on your owner phone.
+5. Tap **رابطہ چیک**, then **محفوظ کریں**.
 
-## Model
+The app calls `/health` to check availability and sends authenticated requests to `/v1/chat/completions`.
 
-The Qwen2.5-1.5B-Instruct Q4_K_M GGUF is a separate model download (about 1.12 GB). It is not embedded in either APK. Keep it on the memory card; the owner app must be granted access to that file. The current upstream llama.android sample copies a selected model into app-private storage, so direct SD-card streaming needs a custom implementation.
+**Security:** Never put the API key in source code, GitHub Actions files, or a publicly shared APK. Use HTTPS only. The API key is stored locally in the app's private preferences. For a public multi-user launch, issue separate revocable keys per user rather than sharing the owner key.
 
 ## Build
 
-GitHub Actions builds the Lite Android APK and also builds the upstream llama.cpp Android sample as a separate inference-engine test artifact. A successful build only proves compilation, not that the complete owner-host + friend-client system is ready.
+GitHub Actions builds the debug APK on every push to `main`, and can also be started manually from the Actions tab. The resulting artifact is named `karaboz-ai-apk`.
