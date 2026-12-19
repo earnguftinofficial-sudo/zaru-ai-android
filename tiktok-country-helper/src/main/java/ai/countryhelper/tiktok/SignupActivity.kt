@@ -541,6 +541,7 @@ class SignupActivity : Activity() {
         webView.evaluateJavascript("window.__attaOpenActiveCountry && window.__attaOpenActiveCountry()") { result ->
             if (result == "\"no-selector\"" || result == "\"no-input\"") {
                 Toast.makeText(this, "TikTok's country button was not found on this screen.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
