@@ -320,7 +320,7 @@ class SignupActivity : Activity() {
           (function(){
             if(window.__attaCountryFlowInstalled) return;
             window.__attaCountryFlowInstalled=true;
-            const norm=s=>(s||'').replace(/\\s+/g,' ').trim();
+            const norm=s=>(s||'').replace(/\s+/g,' ').trim();
             const visible=e=>!!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));
             const modeOf=input=>/email/i.test((input.type||'')+' '+(input.name||'')+' '+(input.placeholder||''))?'email':'phone';
             window.__attaFindSignupInput=function(){
@@ -332,12 +332,12 @@ class SignupActivity : Activity() {
               let scope=input;
               for(let depth=0;depth<6&&scope;depth++,scope=scope.parentElement){
                 const found=Array.from(scope.querySelectorAll('button,[role="button"],[aria-haspopup],div,span')).filter(visible)
-                  .filter(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
+                  .filter(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
                   .sort((a,b)=>norm(a.innerText||a.getAttribute('aria-label')).length-norm(b.innerText||b.getAttribute('aria-label')).length);
                 if(found.length) return found[0];
               }
               return Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup]')).filter(visible)
-                .find(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
+                .find(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
             window.__attaOpenActiveCountry=function(){
               const input=window.__attaFindSignupInput();
@@ -358,7 +358,7 @@ class SignupActivity : Activity() {
                 .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
               if(!els.length) return '';
               const text=norm(els[0].innerText);
-              const m=text.match(/account located in\\s+([A-Za-z][A-Za-z .'-]*)/i);
+              const m=text.match(/account located in\s+([A-Za-z][A-Za-z .'-]*)/i);
               return m?m[1].trim():'';
             };
             const report=()=>{
@@ -369,7 +369,7 @@ class SignupActivity : Activity() {
                 lastMode=mode;
                 const trigger=mode==='phone'?window.__attaFindSignupCountry(input):null;
                 const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
-                const m=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
+                const m=label.match(/([A-Za-z][A-Za-z .'-]*)\s*\+\d{1,4}/);
                 if(mode==='phone'&&m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
                 if(mode==='email'){
                   const loc=readAccountLocation();
@@ -387,7 +387,7 @@ class SignupActivity : Activity() {
                 const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
                 if(label&&label!==lastPhoneCountry){
                   lastPhoneCountry=label;
-                  const m=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
+                  const m=label.match(/([A-Za-z][A-Za-z .'-]*)\s*\+\d{1,4}/);
                   if(m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
                 }
               }
