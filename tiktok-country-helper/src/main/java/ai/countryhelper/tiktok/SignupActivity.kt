@@ -124,13 +124,7 @@ class SignupActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(Color.BLACK, 14)
-            setOnClickListener {
-                if (activeSignupMode == "email") {
-                    Toast.makeText(this@SignupActivity, "TikTok shows account location as text on the Email tab; it does not provide a country selector here.", Toast.LENGTH_LONG).show()
-                } else {
-                    openActiveTikTokCountryPicker()
-                }
-            }
+            setOnClickListener { openActiveTikTokCountryPicker() }
         }
         topPanel.addView(statusTitle)
         topPanel.addView(statusCountry)
@@ -342,11 +336,33 @@ class SignupActivity : Activity() {
             window.__attaOpenActiveCountry=function(){
               const input=window.__attaFindSignupInput();
               if(!input) return 'no-input';
-              if(modeOf(input)==='email') return 'email-no-selector';
+              if(modeOf(input)==='email'){
+                const countryText=Array.from(document.querySelectorAll('body *')).filter(visible)
+                  .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<180)
+                  .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length)[0];
+                if(!countryText) return 'no-email-country';
+                const match=countryText.innerText.match(/account located in\\s+([A-Za-z][A-Za-z .'-]*)/i);
+                if(match){
+                  const walker=document.createTreeWalker(countryText,NodeFilter.SHOW_TEXT);
+                  let node;
+                  while((node=walker.nextNode())){
+                    if(node.textContent.toLowerCase().includes(match[1].toLowerCase())){
+                      const range=document.createRange();
+                      const start=node.textContent.toLowerCase().indexOf(match[1].toLowerCase());
+                      range.setStart(node,start); range.setEnd(node,start+match[1].length);
+                      const target=range.startContainer.parentElement;
+                      target.click();
+                      return 'opened-email-country';
+                    }
+                  }
+                }
+                countryText.click();
+                return 'clicked-email-country';
+              }
               const trigger=window.__attaFindSignupCountry(input);
               if(!trigger) return 'no-selector';
               trigger.click();
-              return 'opened';
+              return 'opened-phone-country';
             };
             let lastMode='';
             let pendingMode='';
@@ -506,9 +522,6 @@ class SignupActivity : Activity() {
         webView.evaluateJavascript("window.__attaOpenActiveCountry && window.__attaOpenActiveCountry()") { result ->
             if (result == "\"no-selector\"" || result == "\"no-input\"") {
                 Toast.makeText(this, "TikTok's country button was not found on this screen.", Toast.LENGTH_SHORT).show()
-            } else if (result == "\"email-no-selector\"") {
-                Toast.makeText(this, "The Email tab shows account location as text, not a country selector.", Toast.LENGTH_LONG).show()
-            }
         }
     }
 
