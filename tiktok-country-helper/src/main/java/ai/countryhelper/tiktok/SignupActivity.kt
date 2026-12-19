@@ -291,7 +291,7 @@ class SignupActivity : Activity() {
           (function(){
             if(window.__attaPhoneCountryFlowInstalled) return;
             window.__attaPhoneCountryFlowInstalled=true;
-            const norm=s=>(s||'').replace(/\\s+/g,' ').trim();
+            const norm=s=>(s||'').replace(/\s+/g,' ').trim();
             const visible=e=>!!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));
             window.__attaSelectEmailTab=function(){
               const controls=Array.from(document.querySelectorAll('button,[role="tab"],[role="button"],a,label'));
@@ -309,12 +309,12 @@ class SignupActivity : Activity() {
               let scope=input;
               for(let depth=0;depth<5&&scope;depth++,scope=scope.parentElement){
                 const found=Array.from(scope.querySelectorAll('button,[role="button"],[aria-haspopup],div,span')).filter(visible)
-                  .filter(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
+                  .filter(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
                   .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
                 if(found.length) return found[0];
               }
               return Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup]')).filter(visible)
-                .find(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
+                .find(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
             window.__attaPhoneCountryPending=false;
             window.__attaPhoneCountryOpened=false;
@@ -332,13 +332,13 @@ class SignupActivity : Activity() {
             document.addEventListener('click',function(ev){
               if(!window.__attaPhoneCountryPending) return;
               const path=ev.composedPath?ev.composedPath():[ev.target];
-              const target=path.find(e=>e&&e.nodeType===1);
+              const target=path.find(e=>e&&e.nodeType===1&&/\\+\\d{1,4}/.test(norm(e.innerText||e.textContent||'')));
               if(!target) return;
               const label=norm(target.innerText||target.textContent||'');
               if(!label||label.length>100) return;
-              const code=label.match(/\\+\\d{1,4}/);
+              const code=label.match(/\+\d{1,4}/);
               if(!code) return;
-              let name=label.replace(/\\+\\d{1,4}/,'').replace(/[\\(\\)\\[\\]▾▼⌄]/g,' ').replace(/\\s+/g,' ').trim();
+              let name=label.replace(/\+\d{1,4}/,'').replace(/[\(\)\[\]▾▼⌄]/g,' ').replace(/\s+/g,' ').trim();
               name=name.replace(/^[^A-Za-z]+/,'').trim();
               if(!name) return;
               window.__attaPhoneCountryPending=false;
