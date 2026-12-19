@@ -59,6 +59,7 @@ class SignupActivity : Activity() {
     private var pageLoaded = false
     private var emailSignupPending = false
     private var countryPickerOverlay: View? = null
+    private var countryPickerAutoShown = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -219,8 +220,10 @@ class SignupActivity : Activity() {
             topMargin = dp(10); bottomMargin = dp(12)
         })
         card.addView(done)
-        overlay.addView(card, FrameLayout.LayoutParams(-1, dp(520), Gravity.CENTER).apply {
-            leftMargin = dp(18); rightMargin = dp(18)
+        // Keep the modal in the clear area above the persistent Change Country panel.
+        // The list scrolls inside the card so DONE is never hidden behind the panel.
+        overlay.addView(card, FrameLayout.LayoutParams(-1, dp(420), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = dp(18); rightMargin = dp(18); topMargin = dp(48)
         })
         countryPickerOverlay = overlay
         pageRoot.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -264,6 +267,16 @@ class SignupActivity : Activity() {
         @JavascriptInterface
         fun onEmailSignupRequested() {
             runOnUiThread { emailSignupPending = true }
+        }
+
+        @JavascriptInterface
+        fun onTikTokSignupFormReady() {
+            runOnUiThread {
+                if (!countryPickerAutoShown && countryPickerOverlay == null) {
+                    countryPickerAutoShown = true
+                    showCountryPicker()
+                }
+            }
         }
 
         @JavascriptInterface
@@ -322,12 +335,8 @@ class SignupActivity : Activity() {
               const input=window.__attaFindPhoneForm();
               if(!input){window.__attaPhoneCountryOpened=false;return;}
               if(window.__attaPhoneCountryOpened) return;
-              const trigger=window.__attaFindPhoneCountry(input);
-              if(!trigger) return;
               window.__attaPhoneCountryOpened=true;
-              window.__attaPhoneCountryPending=true;
-              window.__attaPhoneCountryBefore=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
-              trigger.click();
+              if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady();
             };
             document.addEventListener('click',function(ev){
               if(!window.__attaPhoneCountryPending) return;
