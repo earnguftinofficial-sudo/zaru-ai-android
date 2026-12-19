@@ -4,19 +4,16 @@ An independent Android helper that remembers a country choice and opens TikTok's
 
 ## How it works
 
-1. Search and select a country in the helper.
-2. The selection is saved locally and remains selected next time.
-3. Tap Continue. TikTok's official sign-up website opens inside the app in an Android WebView.
-4. A header inside the sign-up screen shows the country selected in the helper and its calling code. On TikTok's own phone sign-up form, the user manually chooses the same country from TikTok's country-code menu.
+1. Choose a country in the helper.
+2. Tap Continue. TikTok's official sign-up page opens inside the app.
+3. A large **Change country** button remains above the TikTok page. It lets the user change the helper's remembered country at any time; the selection is saved on the device.
+4. For phone sign-up, the user can use the displayed calling code to choose the matching country in TikTok's own phone country-code menu.
 
-## Important limitations
+## Important distinction
 
-- This is an independent helper, not an official TikTok app and not affiliated with TikTok.
-- The chosen country is passed to the in-app screen for display; it is not sent as a registration-country setting to TikTok.
-- TikTok controls its own sign-up form. There is no documented public parameter/API that lets this helper force TikTok's country-code dropdown to a selected value.
-- The selected phone calling code does not guarantee the TikTok account's region or eligibility.
-- Never enter TikTok passwords or verification codes anywhere except TikTok's official sign-up page.
-- If TikTok blocks sign-up inside WebView on a device, use the in-screen "Open in browser" fallback.
+The country shown in TikTok's footer as the account's location/region is determined by TikTok. The helper's country picker cannot change that TikTok-controlled region label or guarantee account region. The large button changes the helper's selected country and its on-screen reminder only; it does not inject scripts into TikTok or alter TikTok's form.
+
+Never enter TikTok passwords or verification codes anywhere except TikTok's official sign-up page.
 
 ## Build
 
