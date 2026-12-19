@@ -249,11 +249,18 @@ class SignupActivity : Activity() {
           (function(){
             const hideAlternatives = () => {
               const nodes = Array.from(document.querySelectorAll('button,[role="button"],a,[data-e2e]'));
+              if (!window.__karabozEmailEntryOpened) {
+                const combined = nodes.find(el => /phone\\s*(or|\\/)\\s*email|use phone or email/i.test(el.innerText || ''));
+                if (combined) {
+                  window.__karabozEmailEntryOpened = true;
+                  combined.click();
+                }
+              }
               nodes.forEach(el => {
                 const label = (el.innerText || el.getAttribute('aria-label') || '').trim().toLowerCase();
                 if (!label || label.length > 100) return;
                 const isEmail = label.includes('email');
-                const isAlternate = /google|facebook|apple|qr code|phone number|sign up with phone|continue with phone/.test(label);
+                const isAlternate = /google|facebook|apple|qr code|phone number|sign up with phone|continue with phone|^phone$/.test(label);
                 if (isAlternate && !isEmail) el.style.setProperty('display','none','important');
               });
             };
