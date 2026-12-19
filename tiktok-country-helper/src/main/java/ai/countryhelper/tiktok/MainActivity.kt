@@ -343,35 +343,13 @@ class MainActivity : Activity() {
             return
         }
 
-        // Save the choice before leaving this app so it remains selected next time.
         preferences.edit().putString("selected_country", country.code).apply()
-
-        val callingCode = country.callingCode.ifBlank { "not listed" }
-        AlertDialog.Builder(this)
-            .setTitle("Selected country: ${country.name}")
-            .setMessage(
-                "Your selected country is saved in this helper. On TikTok's official sign-up page, " +
-                    "choose ${country.name} ($callingCode) in TikTok's own country-code menu. " +
-                    "TikTok controls its registration form and account-region checks, so this helper " +
-                    "cannot preselect that menu for you."
-            )
-            .setNegativeButton("Back", null)
-            .setPositiveButton("Open TikTok sign-up") { _, _ ->
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("https://www.tiktok.com/signup")
-                )
-                try {
-                    startActivity(intent)
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(
-                        this,
-                        "A browser is needed to open TikTok's official sign-up page.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            .show()
+        val intent = Intent(this, SignupActivity::class.java).apply {
+            putExtra(SignupActivity.EXTRA_COUNTRY_NAME, country.name)
+            putExtra(SignupActivity.EXTRA_COUNTRY_CODE, country.code)
+            putExtra(SignupActivity.EXTRA_CALLING_CODE, country.callingCode.ifBlank { country.code })
+        }
+        startActivity(intent)
     }
 
     private fun flag(countryCode: String): String {
