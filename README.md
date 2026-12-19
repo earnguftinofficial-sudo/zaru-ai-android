@@ -25,7 +25,7 @@ The app uses `GET /` on the local proxy for a connection check and `POST /v1/cha
 
 This repository also contains an independent Android app module at `tiktok-country-helper/`. It provides a searchable country/region picker, saves the chosen country on the device, and opens TikTok's official sign-up page.
 
-**Important:** TikTok controls its own account registration. The helper cannot force TikTok to use the country selected inside the helper, and it never collects TikTok passwords or verification codes. The user must confirm the country on TikTok's official page.
+**Important:** TikTok controls its own account registration. The helper cannot force TikTok to use the country selected inside the helper; that selection stays on this device and is not sent to TikTok. It never collects TikTok passwords or verification codes. The user must confirm the country on TikTok's official page.
 
 Build it with:
 
