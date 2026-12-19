@@ -348,6 +348,10 @@ class MainActivity : Activity() {
             putExtra(SignupActivity.EXTRA_COUNTRY_NAME, country.name)
             putExtra(SignupActivity.EXTRA_COUNTRY_CODE, country.code)
             putExtra(SignupActivity.EXTRA_CALLING_CODE, country.callingCode.ifBlank { country.code })
+            putStringArrayListExtra(
+                SignupActivity.EXTRA_COUNTRIES,
+                ArrayList(countries.map { "${it.name}|${it.code}|${it.callingCode}" })
+            )
         }
         startActivity(intent)
     }
