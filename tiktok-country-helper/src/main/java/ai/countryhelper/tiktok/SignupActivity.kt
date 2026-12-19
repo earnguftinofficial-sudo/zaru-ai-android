@@ -58,6 +58,7 @@ class SignupActivity : Activity() {
     private var selectedCountry: SignupCountry = SignupCountry("Pakistan", "PK", "+92")
     private var pageLoaded = false
     private var emailSignupPending = false
+    private var countryPickerOverlay: View? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -158,6 +159,7 @@ class SignupActivity : Activity() {
     }
 
     private fun showCountryPicker() {
+        if (countryPickerOverlay != null) return
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.argb(155, 0, 0, 0))
             isClickable = true
@@ -200,6 +202,7 @@ class SignupActivity : Activity() {
             background = rounded(Color.BLACK, 14)
             setOnClickListener {
                 pageRoot.removeView(overlay)
+                countryPickerOverlay = null
                 if (Build.VERSION.SDK_INT >= 31) webView.setRenderEffect(null)
                 updateSelectedState()
                 syncTikTokPhoneCountry()
@@ -219,6 +222,7 @@ class SignupActivity : Activity() {
         overlay.addView(card, FrameLayout.LayoutParams(-1, dp(520), Gravity.CENTER).apply {
             leftMargin = dp(18); rightMargin = dp(18)
         })
+        countryPickerOverlay = overlay
         pageRoot.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         if (Build.VERSION.SDK_INT >= 31) {
             webView.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(14f, 14f, android.graphics.Shader.TileMode.CLAMP))
@@ -778,6 +782,14 @@ class SignupActivity : Activity() {
 
     @Deprecated("Deprecated for broad Android compatibility")
     override fun onBackPressed() {
+        val picker = countryPickerOverlay
+        if (picker != null) {
+            pageRoot.removeView(picker)
+            countryPickerOverlay = null
+            emailSignupPending = false
+            if (Build.VERSION.SDK_INT >= 31 && ::webView.isInitialized) webView.setRenderEffect(null)
+            return
+        }
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
@@ -785,6 +797,7 @@ class SignupActivity : Activity() {
         if (::webView.isInitialized) {
             if (Build.VERSION.SDK_INT >= 31) webView.setRenderEffect(null)
             webView.stopLoading()
+            webView.removeJavascriptInterface("AttaSignupBridge")
             webView.destroy()
         }
         super.onDestroy()
