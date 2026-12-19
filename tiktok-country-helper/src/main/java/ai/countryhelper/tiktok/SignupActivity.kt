@@ -74,6 +74,7 @@ class SignupActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     pageLoaded = true
+                    applyEmailOnlyMode()
                     if (!firstPickerShown) {
                         firstPickerShown = true
                         showCountryPicker()
@@ -242,6 +243,30 @@ class SignupActivity : Activity() {
         overlay.setOnClickListener { /* Keep modal open; outside tap does not dismiss */ }
     }
 
+    // Keep TikTok's own email flow; hide alternate provider/phone entry points where the page exposes them.
+    private fun applyEmailOnlyMode() {
+        val js = """
+          (function(){
+            const hideAlternatives = () => {
+              const nodes = Array.from(document.querySelectorAll('button,[role="button"],a,[data-e2e]'));
+              nodes.forEach(el => {
+                const label = (el.innerText || el.getAttribute('aria-label') || '').trim().toLowerCase();
+                if (!label || label.length > 100) return;
+                const isEmail = label.includes('email');
+                const isAlternate = /google|facebook|apple|qr code|phone number|sign up with phone|continue with phone/.test(label);
+                if (isAlternate && !isEmail) el.style.setProperty('display','none','important');
+              });
+            };
+            hideAlternatives();
+            if (!window.__karabozEmailOnlyObserver) {
+              window.__karabozEmailOnlyObserver = new MutationObserver(hideAlternatives);
+              window.__karabozEmailOnlyObserver.observe(document.documentElement,{childList:true,subtree:true});
+            }
+          })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
     private fun updateSelectedState() {
         val code = selectedCountry.callingCode.ifBlank { selectedCountry.code }
         statusTitle.text = "YOUR COUNTRY IS SELECTED FOR TIKTOK ACCOUNT"
@@ -328,6 +353,17 @@ class SignupActivity : Activity() {
         val records = prefs.getStringSet("created_accounts", emptySet())?.toList().orEmpty().sortedDescending()
         val countryCounts = records.mapNotNull { it.split("|").firstOrNull() }.distinct()
         val selected = prefs.getString("selected_country", "PK") ?: "PK"
+        profilePanel.addView(TextView(this).apply {
+            text = "G  SIGN IN WITH GOOGLE"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.rgb(30, 70, 140))
+            setPadding(dp(12), dp(14), dp(12), dp(14)); background = rounded(Color.WHITE, 14)
+            setOnClickListener {
+                AlertDialog.Builder(this@SignupActivity)
+                    .setTitle("Google sign-in setup required")
+                    .setMessage("The Google login screen is ready to be connected, but real sign-in needs this app's Firebase google-services.json or Google OAuth Web Client ID. No Google account credentials should be entered into TikTok's page.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(10) })
         profilePanel.addView(profileCard("YOUR PROFILE", "Karaboz Account Hub"))
         profilePanel.addView(profileCard("ACCOUNTS YOU LOGGED", records.size.toString()))
         profilePanel.addView(profileCard("COUNTRIES USED", countryCounts.ifEmpty { listOf("No records yet") }.joinToString(", ")))
