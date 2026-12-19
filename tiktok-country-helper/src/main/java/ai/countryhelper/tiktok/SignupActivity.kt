@@ -142,7 +142,7 @@ class SignupActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(18))
             setBackgroundColor(Color.rgb(248, 249, 252)); visibility = View.GONE
         }
-        pageRoot.addView(profilePanel, FrameLayout.LayoutParams(-1, -1))
+        pageRoot.addView(profilePanel, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(66) })
         setContentView(pageRoot)
         updateSelectedState()
         webView.loadUrl("https://www.tiktok.com/signup")
