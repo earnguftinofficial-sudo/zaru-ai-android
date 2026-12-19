@@ -150,7 +150,7 @@ class MainActivity : Activity() {
             textSize = 16f
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(16), 0, dp(16), 0)
             background = rounded(Color.WHITE, 16, Color.rgb(225, 225, 225))
