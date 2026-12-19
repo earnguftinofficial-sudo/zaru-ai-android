@@ -22,9 +22,10 @@ private data class SignupCountry(val name: String, val code: String, val calling
 class SignupActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var selectedCountryText: TextView
-    private lateinit var changeCountryButton: TextView
+    private lateinit var regionButton: TextView
     private var countries: List<SignupCountry> = emptyList()
     private var selectedCountry: SignupCountry = SignupCountry("Pakistan", "PK", "+92")
+    private var pageLoaded = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,7 +48,6 @@ class SignupActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -64,24 +64,24 @@ class SignupActivity : Activity() {
             setTextColor(Color.rgb(25, 25, 25))
             setPadding(0, dp(7), 0, dp(8))
         }
-        changeCountryButton = TextView(this).apply {
+        regionButton = TextView(this).apply {
             textSize = 16f
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(14), dp(13), dp(14), dp(13))
-            setBackgroundColor(Color.BLACK)
-            setOnClickListener { showCountryPicker() }
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setBackgroundColor(Color.rgb(0, 0, 0))
+            setOnClickListener { openTikTokRegionSelector() }
         }
         val note = TextView(this).apply {
-            text = "This button changes the country remembered by this helper. TikTok's own country/account-region label is controlled by TikTok and may still show Pakistan or another region. For phone sign-up, select the matching calling code in TikTok's own menu."
+            text = "This opens TikTok's own account-location selector at the bottom of its sign-up page. Choose the country shown on the button in TikTok's list. TikTok makes the final decision about account region."
             textSize = 12f
             setTextColor(Color.DKGRAY)
             setPadding(0, dp(8), 0, 0)
         }
         header.addView(title)
         header.addView(selectedCountryText)
-        header.addView(changeCountryButton)
+        header.addView(regionButton)
         header.addView(note)
 
         webView = WebView(this).apply {
@@ -92,6 +92,10 @@ class SignupActivity : Activity() {
             settings.loadsImagesAutomatically = true
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    pageLoaded = true
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
                     return scheme != "http" && scheme != "https"
@@ -130,32 +134,57 @@ class SignupActivity : Activity() {
         webView.loadUrl("https://www.tiktok.com/signup")
     }
 
-    private fun showCountryPicker() {
-        val labels = countries.map { country ->
-            val code = country.callingCode.ifBlank { country.code }
-            "${country.name} ($code)"
-        }.toTypedArray()
-        val selectedIndex = countries.indexOfFirst { it.code == selectedCountry.code }.coerceAtLeast(0)
+    private fun openTikTokRegionSelector() {
+        if (!pageLoaded) {
+            Toast.makeText(this, "TikTok is still loading. Please try again.", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-        AlertDialog.Builder(this)
-            .setTitle("Choose country for phone sign-up")
-            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
-                selectedCountry = countries[which]
-                getSharedPreferences("country_helper", MODE_PRIVATE)
-                    .edit()
-                    .putString("selected_country", selectedCountry.code)
-                    .apply()
-                updateCountryControls()
-                dialog.dismiss()
+        // Scroll the real TikTok page to its account-location footer and activate
+        // that footer control where possible. The user completes the choice in TikTok.
+        val script = """
+            (function() {
+              const targetText = 'By continuing with an account located in';
+              const nodes = Array.from(document.querySelectorAll('button,a,[role="button"],div,span,p'))
+                .filter(el => el.innerText && el.innerText.includes(targetText));
+              if (nodes.length) {
+                const target = nodes.sort((a,b) => a.innerText.length - b.innerText.length)[0];
+                target.scrollIntoView({behavior:'smooth', block:'center'});
+                setTimeout(() => {
+                  let clickable = target;
+                  for (let i = 0; i < 5 && clickable && !clickable.matches('button,a,[role="button"]'); i++) {
+                    clickable = clickable.parentElement;
+                  }
+                  (clickable || target).click();
+                }, 450);
+                return 'footer-found';
+              }
+              window.scrollTo({top: document.documentElement.scrollHeight, behavior:'smooth'});
+              return 'footer-not-found';
+            })();
+        """.trimIndent()
+
+        webView.evaluateJavascript(script) { result ->
+            if (result?.contains("footer-found") == true) {
+                Toast.makeText(
+                    this,
+                    "TikTok's account-location selector was opened if available. Choose ${selectedCountry.name} in TikTok's list.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "TikTok's footer is now in view. Tap its Pakistan/account-location text, then choose ${selectedCountry.name}.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
     }
 
     private fun updateCountryControls() {
         val code = selectedCountry.callingCode.ifBlank { selectedCountry.code }
-        selectedCountryText.text = "Selected country: ${selectedCountry.name} ($code)"
-        changeCountryButton.text = "CHANGE COUNTRY  ·  ${selectedCountry.name} ($code)"
+        selectedCountryText.text = "Country to choose in TikTok: ${selectedCountry.name} ($code)"
+        regionButton.text = "OPEN TIKTOK REGION LIST  ·  ${selectedCountry.name}"
     }
 
     @Deprecated("Deprecated in Android API; retained for broad device compatibility")
