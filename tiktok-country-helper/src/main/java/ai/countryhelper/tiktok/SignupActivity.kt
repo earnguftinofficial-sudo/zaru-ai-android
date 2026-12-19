@@ -124,7 +124,13 @@ class SignupActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(Color.BLACK, 14)
-            setOnClickListener { openActiveTikTokCountryPicker() }
+            setOnClickListener {
+                if (activeSignupMode == "email") {
+                    Toast.makeText(this@SignupActivity, "TikTok shows account location as text on the Email tab; it does not provide a country selector here.", Toast.LENGTH_LONG).show()
+                } else {
+                    openActiveTikTokCountryPicker()
+                }
+            }
         }
         topPanel.addView(statusTitle)
         topPanel.addView(statusCountry)
@@ -277,8 +283,18 @@ class SignupActivity : Activity() {
                 if (match != null) {
                     if (activeSignupMode == "email") emailSelectedCountry = match else phoneSelectedCountry = match
                     selectedCountry = match
-                    updateSelectedState()
                 }
+                updateSelectedState()
+            }
+        }
+
+        @JavascriptInterface
+        fun onTikTokAccountLocation(mode: String, countryName: String) {
+            runOnUiThread {
+                activeSignupMode = if (mode == "email") "email" else "phone"
+                val match = countries.firstOrNull { it.name.equals(countryName.trim(), true) }
+                if (match != null && activeSignupMode == "email") emailSelectedCountry = match
+                updateSelectedState()
             }
         }
 
@@ -291,8 +307,6 @@ class SignupActivity : Activity() {
                     if (activeSignupMode == "email") emailSelectedCountry = match else phoneSelectedCountry = match
                     selectedCountry = match
                     updateSelectedState()
-                } else {
-                    Toast.makeText(this@SignupActivity, "TikTok country selected: $countryName", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -308,21 +322,15 @@ class SignupActivity : Activity() {
             window.__attaCountryFlowInstalled=true;
             const norm=s=>(s||'').replace(/\\s+/g,' ').trim();
             const visible=e=>!!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));
-            window.__attaOpenActiveCountry=function(){
-              const input=window.__attaFindSignupInput();
-              if(!input) return false;
-              const trigger=window.__attaFindSignupCountry(input);
-              if(!trigger) return false;
-              trigger.click();
-              return true;
-            };
+            const modeOf=input=>/email/i.test((input.type||'')+' '+(input.name||'')+' '+(input.placeholder||''))?'email':'phone';
             window.__attaFindSignupInput=function(){
               return Array.from(document.querySelectorAll('input')).find(e=>visible(e) &&
                 (/email|tel|phone/i.test((e.type||'')+' '+(e.name||'')+' '+(e.placeholder||'')+' '+(e.getAttribute('aria-label')||''))));
             };
             window.__attaFindSignupCountry=function(input){
+              if(!input) return null;
               let scope=input;
-              for(let depth=0;depth<7&&scope;depth++,scope=scope.parentElement){
+              for(let depth=0;depth<6&&scope;depth++,scope=scope.parentElement){
                 const found=Array.from(scope.querySelectorAll('button,[role="button"],[aria-haspopup],div,span')).filter(visible)
                   .filter(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
                   .sort((a,b)=>norm(a.innerText||a.getAttribute('aria-label')).length-norm(b.innerText||b.getAttribute('aria-label')).length);
@@ -331,46 +339,67 @@ class SignupActivity : Activity() {
               return Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup]')).filter(visible)
                 .find(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
-            window.__attaLastSignupMode='';
-            window.__attaCountrySelectionPending=false;
-            const inspect=()=>{
+            window.__attaOpenActiveCountry=function(){
               const input=window.__attaFindSignupInput();
-              if(!input){window.__attaLastSignupMode='';return;}
-              const mode=/email/i.test((input.type||'')+' '+(input.name||'')+' '+(input.placeholder||''))?'email':'phone';
+              if(!input) return 'no-input';
+              if(modeOf(input)==='email') return 'email-no-selector';
               const trigger=window.__attaFindSignupCountry(input);
-              if(!trigger) return;
-              if(mode===window.__attaLastSignupMode) return;
-              window.__attaLastSignupMode=mode;
-              const label=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
-              const match=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
-              if(match && window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,match[1].trim());
-              // One auto-tap per visible tab transition: no MutationObserver repeat taps.
+              if(!trigger) return 'no-selector';
               trigger.click();
-              setTimeout(()=>{window.__attaCountrySelectionPending=true;},350);
+              return 'opened';
             };
-            document.addEventListener('click',function(ev){
-              if(!window.__attaCountrySelectionPending) return;
-              const path=ev.composedPath?ev.composedPath():[ev.target];
-              let label='';
-              for(const node of path){
-                if(!node||node.nodeType!==1) continue;
-                const t=norm(node.innerText||node.textContent||node.getAttribute('aria-label')||'');
-                if(t.length>0&&t.length<100&&/\\+\\d{1,4}/.test(t)&&/[A-Za-z]/.test(t)){label=t;break;}
+            let lastMode='';
+            let pendingMode='';
+            let lastPhoneCountry='';
+            let lastEmailLocation='';
+            const readAccountLocation=()=>{
+              const els=Array.from(document.querySelectorAll('body *')).filter(visible)
+                .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<180)
+                .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
+              if(!els.length) return '';
+              const text=norm(els[0].innerText);
+              const m=text.match(/account located in\\s+([A-Za-z][A-Za-z .'-]*)/i);
+              return m?m[1].trim():'';
+            };
+            const report=()=>{
+              const input=window.__attaFindSignupInput();
+              if(!input) return;
+              const mode=modeOf(input);
+              if(mode!==lastMode){
+                lastMode=mode;
+                const trigger=mode==='phone'?window.__attaFindSignupCountry(input):null;
+                const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
+                const m=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
+                if(mode==='phone'&&m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
+                if(mode==='email'){
+                  const loc=readAccountLocation();
+                  if(loc&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokAccountLocation(mode,loc);
+                }
               }
-              if(!label) return;
-              const name=label.replace(/\\+\\d{1,4}/,'').replace(/[\\(\\)\\[\\]▾▼⌄]/g,' ').replace(/\\s+/g,' ').trim().replace(/^[^A-Za-z]+/,'');
-              if(!name) return;
-              window.__attaCountrySelectionPending=false;
-              const mode=window.__attaLastSignupMode||'phone';
-              if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokCountrySelected(mode,name);
-            },true);
+              if(mode==='email'){
+                const loc=readAccountLocation();
+                if(loc&&loc!==lastEmailLocation){
+                  lastEmailLocation=loc;
+                  if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokAccountLocation(mode,loc);
+                }
+              } else {
+                const trigger=window.__attaFindSignupCountry(input);
+                const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
+                if(label&&label!==lastPhoneCountry){
+                  lastPhoneCountry=label;
+                  const m=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
+                  if(m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
+                }
+              }
+            };
+            window.__attaLastSignupMode=()=>lastMode;
             const observer=new MutationObserver(()=>{
               clearTimeout(window.__attaCountryInspectTimer);
-              window.__attaCountryInspectTimer=setTimeout(inspect,300);
+              window.__attaCountryInspectTimer=setTimeout(report,250);
             });
-            observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true});
+            observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
             window.__attaCountryObserver=observer;
-            inspect();
+            report();
           })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
@@ -473,8 +502,14 @@ class SignupActivity : Activity() {
     }
 
     private fun openActiveTikTokCountryPicker() {
-        if (!pageLoaded) { showCountryPicker(); return }
-        webView.evaluateJavascript("window.__attaOpenActiveCountry && window.__attaOpenActiveCountry()", null)
+        if (!pageLoaded) return
+        webView.evaluateJavascript("window.__attaOpenActiveCountry && window.__attaOpenActiveCountry()") { result ->
+            if (result == "\"no-selector\"" || result == "\"no-input\"") {
+                Toast.makeText(this, "TikTok's country button was not found on this screen.", Toast.LENGTH_SHORT).show()
+            } else if (result == "\"email-no-selector\"") {
+                Toast.makeText(this, "The Email tab shows account location as text, not a country selector.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun countryFlag(countryCode: String): String {
