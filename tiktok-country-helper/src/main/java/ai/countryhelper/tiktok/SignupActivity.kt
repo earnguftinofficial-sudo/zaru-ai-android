@@ -263,7 +263,7 @@ class SignupActivity : Activity() {
             hideUnwantedProviders();
             if (!window.__attaSignupFilter) {
               window.__attaSignupFilter = new MutationObserver(hideUnwantedProviders);
-              window.__attaSignupFilter.observe(document.documentElement,{childList:true,subtree:true,attributes:true});
+              window.__attaSignupFilter.observe(document.documentElement,{childList:true,subtree:true});
             }
           })();
         """.trimIndent()
