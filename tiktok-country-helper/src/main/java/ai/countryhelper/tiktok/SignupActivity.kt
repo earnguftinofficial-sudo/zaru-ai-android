@@ -18,6 +18,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -56,7 +57,7 @@ class SignupActivity : Activity() {
     private var countries: List<SignupCountry> = emptyList()
     private var selectedCountry: SignupCountry = SignupCountry("Pakistan", "PK", "+92")
     private var pageLoaded = false
-    private var firstPickerShown = false
+    private var emailSignupPending = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,10 +85,7 @@ class SignupActivity : Activity() {
                     pageLoaded = true
                     applyEmailOnlyMode()
                     syncTikTokPhoneCountry()
-                    if (!firstPickerShown) {
-                        firstPickerShown = true
-                        showCountryPicker()
-                    }
+                    installEmailSignupGate()
                 }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
@@ -95,6 +93,7 @@ class SignupActivity : Activity() {
                 }
             }
         }
+        webView.addJavascriptInterface(EmailSignupBridge(), "AttaSignupBridge")
         pageRoot.addView(webView, FrameLayout.LayoutParams(-1, -1))
 
         topPanel = LinearLayout(this).apply {
@@ -203,8 +202,11 @@ class SignupActivity : Activity() {
                 pageRoot.removeView(overlay)
                 if (Build.VERSION.SDK_INT >= 31) webView.setRenderEffect(null)
                 updateSelectedState()
-                updateTikTokCountryLabel()
                 syncTikTokPhoneCountry()
+                if (emailSignupPending) {
+                    emailSignupPending = false
+                    webView.evaluateJavascript("window.__attaResumeEmailSignup && window.__attaResumeEmailSignup()", null)
+                }
             }
         }
         card.addView(heading)
@@ -252,6 +254,54 @@ class SignupActivity : Activity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         overlay.setOnClickListener { /* Keep modal open; outside tap does not dismiss */ }
+    }
+
+    private inner class EmailSignupBridge {
+        @JavascriptInterface
+        fun onEmailSignupRequested() {
+            runOnUiThread {
+                emailSignupPending = true
+                showCountryPicker()
+            }
+        }
+    }
+
+    // Wait until the user chooses TikTok's email signup route before showing
+    // the country picker. The original TikTok click is resumed after selection.
+    private fun installEmailSignupGate() {
+        val js = """
+          (function(){
+            if (window.__attaEmailGateInstalled) return 'already-installed';
+            window.__attaEmailGateInstalled = true;
+            window.__attaEmailPendingElement = null;
+            window.__attaResumeEmailSignup = function(){
+              const el = window.__attaEmailPendingElement;
+              window.__attaEmailPendingElement = null;
+              if (el && el.isConnected) {
+                window.__attaBypassEmailGate = true;
+                el.click();
+                window.__attaBypassEmailGate = false;
+              }
+            };
+            document.addEventListener('click', function(ev){
+              if (window.__attaBypassEmailGate) return;
+              const path = ev.composedPath ? ev.composedPath() : [ev.target];
+              const el = path.find(node => node && node.nodeType === 1 &&
+                node.matches && node.matches('button,a,[role="button"]'));
+              if (!el) return;
+              const label = ((el.innerText || el.getAttribute('aria-label') || '') + '').replace(/\\s+/g,' ').trim().toLowerCase();
+              const emailRoute = /continue with email|use phone\\s*\\/\\s*email\\s*\\/\\s*username|sign up with email|email address/.test(label);
+              if (!emailRoute) return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+              window.__attaEmailPendingElement = el;
+              if (window.AttaSignupBridge) window.AttaSignupBridge.onEmailSignupRequested();
+            }, true);
+            return 'email-gate-installed';
+          })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
     }
 
     // Keep TikTok's official email and phone signup routes; hide other providers.
