@@ -1,6 +1,7 @@
 package ai.countryhelper.tiktok
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -138,7 +139,7 @@ class MainActivity : Activity() {
         root.addView(space(5))
         root.addView(
             label(
-                "Choose the country you want to use as a reference before continuing.",
+                "Choose the country you want to use for the phone country-code step on TikTok. TikTok makes the final selection on its own sign-up screen.",
                 14f,
                 Color.DKGRAY,
                 false
@@ -213,7 +214,7 @@ class MainActivity : Activity() {
 
         root.addView(space(12))
         val continueButton = TextView(this).apply {
-            text = "Continue to TikTok"
+            text = "Continue to TikTok sign-up"
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -234,7 +235,7 @@ class MainActivity : Activity() {
         root.addView(space(9))
         root.addView(
             label(
-                "This helper does not create TikTok accounts. The next step opens TikTok's official sign-up page. Confirm your country there. Never enter your TikTok password or verification code in this helper.",
+                "Your choice is saved here. TikTok does not accept a country preselection from this helper, so choose the same country in TikTok's own phone country-code menu. Account region may also depend on TikTok's own location checks. Never enter your TikTok password or verification code in this helper.",
                 11f,
                 Color.DKGRAY,
                 false
@@ -337,23 +338,40 @@ class MainActivity : Activity() {
 
     private fun openOfficialSignup() {
         val country = countries.firstOrNull { it.code == selectedCountryCode }
-        if (country != null) {
-            preferences.edit().putString("selected_country", country.code).apply()
+        if (country == null) {
+            Toast.makeText(this, "Please select a country first.", Toast.LENGTH_LONG).show()
+            return
         }
 
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://www.tiktok.com/signup")
-        )
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(
-                this,
-                "A browser is needed to open TikTok's official sign-up page.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
+        // Save the choice before leaving this app so it remains selected next time.
+        preferences.edit().putString("selected_country", country.code).apply()
+
+        val callingCode = country.callingCode.ifBlank { "not listed" }
+        AlertDialog.Builder(this)
+            .setTitle("Selected country: ${country.name}")
+            .setMessage(
+                "Your selected country is saved in this helper. On TikTok's official sign-up page, " +
+                    "choose ${country.name} ($callingCode) in TikTok's own country-code menu. " +
+                    "TikTok controls its registration form and account-region checks, so this helper " +
+                    "cannot preselect that menu for you."
+            )
+            .setNegativeButton("Back", null)
+            .setPositiveButton("Open TikTok sign-up") { _, _ ->
+                val intent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.tiktok.com/signup")
+                )
+                try {
+                    startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this,
+                        "A browser is needed to open TikTok's official sign-up page.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .show()
     }
 
     private fun flag(countryCode: String): String {
