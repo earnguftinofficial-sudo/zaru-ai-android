@@ -346,27 +346,36 @@ class SignupActivity : Activity() {
               const input=window.__attaFindSignupInput();
               if(!input) return 'no-input';
               if(modeOf(input)==='email'){
-                const countryText=Array.from(document.querySelectorAll('body *')).filter(visible)
-                  .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<180)
-                  .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length)[0];
-                if(!countryText) return 'no-email-country';
-                const match=countryText.innerText.match(/account located in\\s+([A-Za-z][A-Za-z .'-]*)/i);
-                if(match){
-                  const walker=document.createTreeWalker(countryText,NodeFilter.SHOW_TEXT);
-                  let node;
-                  while((node=walker.nextNode())){
-                    if(node.textContent.toLowerCase().includes(match[1].toLowerCase())){
-                      const range=document.createRange();
-                      const start=node.textContent.toLowerCase().indexOf(match[1].toLowerCase());
-                      range.setStart(node,start); range.setEnd(node,start+match[1].length);
-                      const target=range.startContainer.parentElement;
-                      target.click();
-                      return 'opened-email-country';
-                    }
-                  }
+                const candidates=Array.from(document.querySelectorAll('body *')).filter(visible)
+                  .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<220)
+                  .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
+                const sentence=candidates[0];
+                if(!sentence) return 'no-email-country';
+                const match=norm(sentence.innerText).match(/account located in\\s+([^,.;]+)/i);
+                if(!match) return 'email-country-name-not-found';
+                const country=norm(match[1]);
+                const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
+                let node=null, start=-1;
+                while((node=walker.nextNode())){
+                  start=node.textContent.toLowerCase().indexOf(country.toLowerCase());
+                  if(start>=0) break;
                 }
-                countryText.click();
-                return 'clicked-email-country';
+                if(!node||start<0) return 'email-country-text-not-found';
+                const range=document.createRange();
+                range.setStart(node,start);
+                range.setEnd(node,start+country.length);
+                const rect=range.getBoundingClientRect();
+                if(!rect||(!rect.width&&!rect.height)) return 'email-country-no-position';
+                const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+                const target=document.elementFromPoint(x,y);
+                if(!target) return 'email-country-no-target';
+                const opts={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y};
+                try { target.dispatchEvent(new PointerEvent('pointerdown',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
+                target.dispatchEvent(new MouseEvent('mousedown',opts));
+                try { target.dispatchEvent(new PointerEvent('pointerup',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
+                target.dispatchEvent(new MouseEvent('mouseup',opts));
+                target.dispatchEvent(new MouseEvent('click',opts));
+                return 'tapped-email-country';
               }
               const trigger=window.__attaFindSignupCountry(input);
               if(!trigger) return 'no-selector';
