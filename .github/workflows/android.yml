@@ -1,4 +1,4 @@
-name: Karaboz AI Android APK
+name: Karaboz AI and Country Helper Android APKs
 
 on:
   push:
@@ -6,15 +6,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: karaboz-apk-${{ github.ref }}
+  group: android-apks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  build-karaboz:
-    name: Build Karaboz APK
+  build-android-apks:
+    name: Build Android APKs
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -41,16 +41,32 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build debug APK
+      - name: Build Karaboz AI APK
         run: gradle --no-daemon :lite:assembleDebug
 
-      - name: Verify APK exists
+      - name: Verify Karaboz AI APK
         run: test -s lite/build/outputs/apk/debug/lite-debug.apk
 
-      - name: Upload Karaboz APK
+      - name: Upload Karaboz AI APK
         uses: actions/upload-artifact@v4
         with:
           name: karaboz-ai-apk
           path: lite/build/outputs/apk/debug/lite-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build Country Helper APK
+        run: gradle --no-daemon :tiktok-country-helper:assembleDebug
+
+      - name: Verify Country Helper APK
+        run: |
+          APK="$(find tiktok-country-helper/build/outputs/apk/debug -type f -name '*.apk' -size +0c | head -n 1)"
+          test -n "$APK"
+
+      - name: Upload Country Helper APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-country-helper-apk
+          path: tiktok-country-helper/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
