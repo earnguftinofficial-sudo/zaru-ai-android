@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ZARU"
 include(":lite")
+include(":tiktok-country-helper")
