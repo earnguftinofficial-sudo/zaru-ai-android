@@ -31,6 +31,11 @@ import java.util.Date
 import android.text.Editable
 import android.text.TextWatcher
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.OutputStreamWriter
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 private data class SignupCountry(val name: String, val code: String, val callingCode: String)
 
@@ -357,6 +362,14 @@ class SignupActivity : Activity() {
         val countryCounts = records.mapNotNull { it.split("|").firstOrNull() }.distinct()
         val selected = prefs.getString("selected_country", "PK") ?: "PK"
         profilePanel.addView(TextView(this).apply {
+            val signedEmail = prefs.getString("atta_email", null)
+            text = if (signedEmail.isNullOrBlank()) "✉  CREATE ACCOUNT / EMAIL LOGIN" else "SIGNED IN: $signedEmail"
+            textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(14), dp(12), dp(14)); background = rounded(Color.rgb(20, 105, 220), 14)
+            setOnClickListener { showEmailAuthDialog() }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(10) })
+        profilePanel.addView(TextView(this).apply {
             text = "G  SIGN IN WITH GOOGLE"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(Color.rgb(30, 70, 140))
             setPadding(dp(12), dp(14), dp(12), dp(14)); background = rounded(Color.WHITE, 14)
@@ -397,6 +410,108 @@ class SignupActivity : Activity() {
         }
         if (records.isEmpty()) items.addView(profileCard("No records yet", "Tap the button above after creating an account."))
         history.addView(items); profilePanel.addView(history, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun showEmailAuthDialog() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val name = EditText(this).apply { hint = "Full name (for new account)"; setSingleLine(true) }
+        val email = EditText(this).apply {
+            hint = "Email address"; setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val password = EditText(this).apply {
+            hint = "Password"; setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(name); form.addView(email); form.addView(password)
+        AlertDialog.Builder(this)
+            .setTitle("ATTA Abroad account")
+            .setMessage("Create a new account or sign in with your email.")
+            .setView(form)
+            .setPositiveButton("CREATE ACCOUNT") { _, _ ->
+                submitEmailAuth(email.text.toString(), password.text.toString(), name.text.toString(), true)
+            }
+            .setNegativeButton("LOGIN") { _, _ ->
+                submitEmailAuth(email.text.toString(), password.text.toString(), name.text.toString(), false)
+            }
+            .setNeutralButton("CANCEL", null)
+            .show()
+    }
+
+    private fun submitEmailAuth(emailRaw: String, passwordRaw: String, nameRaw: String, create: Boolean) {
+        val email = emailRaw.trim()
+        val password = passwordRaw
+        if (email.isBlank() || password.length < 6 || (create && nameRaw.isBlank())) {
+            Toast.makeText(this, "Enter your name (for signup), valid email and password (6+ characters).", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Connecting securely…", Toast.LENGTH_SHORT).show()
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val base = "https://ygjpecqyrmdbtfbynhee.supabase.co"
+                val apiKey = "sb_publishable_jorjRkSFiZsvejzI365VgA_dBifQpgg"
+                val payload = JSONObject().put("email", email).put("password", password)
+                if (create) payload.put("data", JSONObject().put("full_name", nameRaw.trim()))
+                val endpoint = if (create) "$base/auth/v1/signup" else "$base/auth/v1/token?grant_type=password"
+                val auth = JSONObject(httpJson(endpoint, apiKey, null, payload.toString(), "POST"))
+                val token = auth.optString("access_token")
+                val user = auth.optJSONObject("user") ?: auth
+                val userId = user.optString("id")
+                if (token.isNotBlank() && userId.isNotBlank()) {
+                    getSharedPreferences("country_helper", MODE_PRIVATE).edit()
+                        .putString("atta_access_token", token)
+                        .putString("atta_refresh_token", auth.optString("refresh_token"))
+                        .putString("atta_user_id", userId)
+                        .putString("atta_email", email)
+                        .putString("atta_full_name", nameRaw.trim())
+                        .apply()
+                    val profile = JSONObject().put("id", userId).put("email", email)
+                        .put("full_name", nameRaw.trim())
+                    httpJson("$base/rest/v1/atta_profiles?on_conflict=id", apiKey, token, profile.toString(), "POST",
+                        "resolution=merge-duplicates,return=minimal")
+                    runOnUiThread {
+                        Toast.makeText(this, if (create) "ATTA Abroad account created!" else "Login successful!", Toast.LENGTH_LONG).show()
+                        showProfile()
+                    }
+                } else {
+                    runOnUiThread {
+                        val message = if (create) "Signup request sent. Check your email to confirm, then log in." else "Login response did not include a session."
+                        AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK", null).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Account error")
+                        .setMessage(e.message ?: "Could not connect to account service.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }
+    }
+
+    private fun httpJson(
+        endpoint: String, apiKey: String, accessToken: String?, body: String, method: String,
+        prefer: String? = null
+    ): String {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 20000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer ${accessToken ?: apiKey}")
+            if (prefer != null) setRequestProperty("Prefer", prefer)
+        }
+        OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body) }
+        val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }
+        if (connection.responseCode !in 200..299) throw IllegalStateException(response)
+        connection.disconnect()
+        return response
     }
 
     private fun profileCard(title: String, value: String): View =
