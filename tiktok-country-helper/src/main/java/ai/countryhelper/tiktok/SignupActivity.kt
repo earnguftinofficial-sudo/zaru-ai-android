@@ -170,7 +170,9 @@ class SignupActivity : Activity() {
             background = rounded(Color.BLACK, 14)
             setOnClickListener {
                 pageRoot.removeView(overlay)
+                if (Build.VERSION.SDK_INT >= 31) webView.setRenderEffect(null)
                 updateSelectedState()
+                updateTikTokCountryLabel()
             }
         }
         card.addView(heading)
@@ -195,7 +197,9 @@ class SignupActivity : Activity() {
                 .forEach { country ->
                     val row = TextView(this).apply {
                         val code = country.callingCode.ifBlank { country.code }
-                        text = (if (country.code == selectedCountry.code) "✓  " else "") + country.name + "   $code"
+                        text = countryFlag(country.code) + "  " +
+                            (if (country.code == selectedCountry.code) "✓  " else "") +
+                            country.name + "   $code"
                         textSize = 15f
                         setTextColor(Color.BLACK)
                         setPadding(dp(12), dp(13), dp(12), dp(13))
@@ -221,9 +225,48 @@ class SignupActivity : Activity() {
     private fun updateSelectedState() {
         val code = selectedCountry.callingCode.ifBlank { selectedCountry.code }
         statusTitle.text = "YOUR COUNTRY IS SELECTED FOR TIKTOK ACCOUNT"
-        statusCountry.text = "${selectedCountry.name}  ·  $code"
+        statusCountry.text = "${countryFlag(selectedCountry.code)}  ${selectedCountry.name}  ·  $code"
         getSharedPreferences("country_helper", MODE_PRIVATE).edit()
             .putString("selected_country", selectedCountry.code).apply()
+    }
+
+    private fun countryFlag(countryCode: String): String {
+        val code = countryCode.uppercase(Locale.ROOT)
+        if (code.length != 2 || code.any { it !in 'A'..'Z' }) return "🌐"
+        return String(Character.toChars(
+            0x1F1E6 + (code[0] - 'A')
+        )) + String(Character.toChars(
+            0x1F1E6 + (code[1] - 'A')
+        ))
+    }
+
+    // This updates only the visible signup-page wording; TikTok remains responsible
+    // for determining and accepting the account's actual region.
+    private fun updateTikTokCountryLabel() {
+        if (!pageLoaded) return
+        val countryName = org.json.JSONObject.quote(selectedCountry.name)
+        val js = """
+          (function(){
+            const wanted = $countryName;
+            const all = Array.from(document.querySelectorAll('body *'));
+            const candidates = all.filter(e => {
+              const t = (e.innerText || '').replace(/\\s+/g, ' ').trim();
+              return /account located in/i.test(t) && t.length < 180;
+            }).sort((a,b) => (a.innerText || '').length - (b.innerText || '').length);
+            if (!candidates.length) return 'not-found';
+            const target = candidates[0];
+            const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+            let node, changed = false;
+            while ((node = walker.nextNode())) {
+              if (/Pakistan/i.test(node.nodeValue || '')) {
+                node.nodeValue = node.nodeValue.replace(/Pakistan/ig, wanted);
+                changed = true;
+              }
+            }
+            return changed ? 'updated' : 'not-found';
+          })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
     }
 
     private fun tapTikTokAccountLocation() {
