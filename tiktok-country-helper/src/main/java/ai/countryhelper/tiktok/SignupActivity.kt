@@ -86,7 +86,6 @@ class SignupActivity : Activity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     pageLoaded = true
                     applyEmailOnlyMode()
-                    syncTikTokPhoneCountry()
                     installEmailSignupGate()
                 }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
