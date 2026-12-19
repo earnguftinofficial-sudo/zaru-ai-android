@@ -304,6 +304,15 @@ class SignupActivity : Activity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun onTikTokCountryListVisibility(visible: Boolean) {
+            runOnUiThread {
+                val visibility = if (visible) View.GONE else View.VISIBLE
+                topPanel.visibility = visibility
+                footerAction.visibility = visibility
+            }
+        }
     }
     // Wait until the user chooses TikTok's email signup route before showing
     // the country picker. The original TikTok click is resumed after selection.
@@ -409,13 +418,23 @@ class SignupActivity : Activity() {
               }
             };
             window.__attaLastSignupMode=()=>lastMode;
+            let countryListVisible=false;
+            const detectCountryList=()=>{
+              const title=norm(document.body?document.body.innerText:'');
+              const visible=/select country or region/i.test(title);
+              if(visible!==countryListVisible){
+                countryListVisible=visible;
+                if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokCountryListVisibility(visible);
+              }
+            };
             const observer=new MutationObserver(()=>{
               clearTimeout(window.__attaCountryInspectTimer);
-              window.__attaCountryInspectTimer=setTimeout(report,250);
+              window.__attaCountryInspectTimer=setTimeout(()=>{report();detectCountryList();},250);
             });
             observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
             window.__attaCountryObserver=observer;
             report();
+            detectCountryList();
           })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
