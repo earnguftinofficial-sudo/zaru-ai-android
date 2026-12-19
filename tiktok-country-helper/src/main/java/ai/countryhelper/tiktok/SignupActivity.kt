@@ -3,7 +3,6 @@ package ai.countryhelper.tiktok
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -243,31 +242,28 @@ class SignupActivity : Activity() {
         overlay.setOnClickListener { /* Keep modal open; outside tap does not dismiss */ }
     }
 
-    // Keep TikTok's own email flow; hide alternate provider/phone entry points where the page exposes them.
+    // Keep TikTok's official email and phone signup routes; hide other providers.
     private fun applyEmailOnlyMode() {
         val js = """
           (function(){
-            const hideAlternatives = () => {
+            const hideUnwantedProviders = () => {
               const nodes = Array.from(document.querySelectorAll('button,[role="button"],a,[data-e2e]'));
-              if (!window.__karabozEmailEntryOpened) {
-                const combined = nodes.find(el => /phone\\s*(or|\\/)\\s*email|use phone or email/i.test(el.innerText || ''));
-                if (combined) {
-                  window.__karabozEmailEntryOpened = true;
-                  combined.click();
-                }
-              }
               nodes.forEach(el => {
-                const label = (el.innerText || el.getAttribute('aria-label') || '').trim().toLowerCase();
-                if (!label || label.length > 100) return;
-                const isEmail = label.includes('email');
-                const isAlternate = /google|facebook|apple|qr code|phone number|sign up with phone|continue with phone|^phone$/.test(label);
-                if (isAlternate && !isEmail) el.style.setProperty('display','none','important');
+                const label = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('data-e2e') || '').trim().toLowerCase();
+                if (!label || label.length > 120) return;
+                // Preserve TikTok's email/Gmail-address and phone-number routes.
+                // Hide only third-party providers and QR-based signup.
+                const unwanted = /google|facebook|apple|qr\\s*code|scan\\s*qr|continue\\s*with\\s*qr/.test(label);
+                if (unwanted) {
+                  const wrapper = el.closest('button,[role="button"],a') || el;
+                  wrapper.style.setProperty('display','none','important');
+                }
               });
             };
-            hideAlternatives();
-            if (!window.__karabozEmailOnlyObserver) {
-              window.__karabozEmailOnlyObserver = new MutationObserver(hideAlternatives);
-              window.__karabozEmailOnlyObserver.observe(document.documentElement,{childList:true,subtree:true});
+            hideUnwantedProviders();
+            if (!window.__attaSignupFilter) {
+              window.__attaSignupFilter = new MutationObserver(hideUnwantedProviders);
+              window.__attaSignupFilter.observe(document.documentElement,{childList:true,subtree:true,attributes:true});
             }
           })();
         """.trimIndent()
@@ -340,7 +336,7 @@ class SignupActivity : Activity() {
         footerAction.visibility = View.GONE; profilePanel.visibility = View.VISIBLE
         profilePanel.removeAllViews()
         profilePanel.addView(TextView(this).apply {
-            text = "K  KARABOZ  /  ACCOUNT HUB"; textSize = 21f
+            text = "♪  ATTA ABROAD  /  ACCOUNT HUB"; textSize = 21f
             typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(20, 28, 48))
             setPadding(0, 0, 0, dp(20))
         })
