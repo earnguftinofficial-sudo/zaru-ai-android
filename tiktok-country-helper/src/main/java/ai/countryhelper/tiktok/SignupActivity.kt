@@ -331,7 +331,6 @@ class SignupActivity : Activity() {
               return Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup]')).filter(visible)
                 .find(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
-            window.__attaAutoCountryOpened={phone:false,email:false};
             window.__attaLastSignupMode='';
             window.__attaCountrySelectionPending=false;
             const inspect=()=>{
@@ -345,11 +344,9 @@ class SignupActivity : Activity() {
               const label=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
               const match=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
               if(match && window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,match[1].trim());
-              if(!window.__attaAutoCountryOpened[mode]){
-                window.__attaAutoCountryOpened[mode]=true;
-                trigger.click();
-                setTimeout(()=>{window.__attaCountrySelectionPending=true;},350);
-              }
+              // One auto-tap per visible tab transition: no MutationObserver repeat taps.
+              trigger.click();
+              setTimeout(()=>{window.__attaCountrySelectionPending=true;},350);
             };
             document.addEventListener('click',function(ev){
               if(!window.__attaCountrySelectionPending) return;
