@@ -320,12 +320,12 @@ class SignupActivity : Activity() {
               let scope=input;
               for(let depth=0;depth<7&&scope;depth++,scope=scope.parentElement){
                 const found=Array.from(scope.querySelectorAll('button,[role="button"],[aria-haspopup],div,span')).filter(visible)
-                  .filter(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
+                  .filter(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')))
                   .sort((a,b)=>norm(a.innerText||a.getAttribute('aria-label')).length-norm(b.innerText||b.getAttribute('aria-label')).length);
                 if(found.length) return found[0];
               }
               return Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup]')).filter(visible)
-                .find(e=>/\\+\\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
+                .find(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
             window.__attaPhoneCountryPending=false;
             window.__attaSignupMode='';
@@ -339,10 +339,10 @@ class SignupActivity : Activity() {
               if(window.__attaSignupMode===signature) return;
               window.__attaSignupMode=signature;
               const label=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
-              const match=label.match(/([A-Za-z][A-Za-z .'-]*)\\s*\\+\\d{1,4}/);
+              const match=label.match(/([A-Za-z][A-Za-z .'-]*)\s*\+\d{1,4}/);
               if(match && window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(match[1].trim());
-              // Each signup mode (phone and email) gets its own TikTok-native
-              // country selector. It is reopened after switching tabs/restarting.
+              // Each signup mode gets its own TikTok-native country selector.
+              window.__attaPhoneCountryPending=true;
               setTimeout(()=>{ if(document.contains(trigger)) trigger.click(); },250);
             };
             document.addEventListener('click',function(ev){
@@ -352,15 +352,15 @@ class SignupActivity : Activity() {
               for(const node of path){
                 if(!node||node.nodeType!==1) continue;
                 const label=norm(node.innerText||node.textContent||node.getAttribute('aria-label')||'');
-                if(label.length>0&&label.length<100&&/\\+\\d{1,4}/.test(label)&&/[A-Za-z]/.test(label)){
+                if(label.length>0&&label.length<100&&/\+\d{1,4}/.test(label)&&/[A-Za-z]/.test(label)){
                   chosen=node; break;
                 }
               }
               if(!chosen) return;
               const label=norm(chosen.innerText||chosen.textContent||chosen.getAttribute('aria-label')||'');
-              const code=label.match(/\\+\\d{1,4}/);
+              const code=label.match(/\+\d{1,4}/);
               if(!code) return;
-              let name=label.replace(/\\+\\d{1,4}/,'').replace(/[\\(\\)\\[\\]▾▼⌄]/g,' ').replace(/\\s+/g,' ').trim();
+              let name=label.replace(/\+\d{1,4}/,'').replace(/[\(\)\[\]▾▼⌄]/g,' ').replace(/\s+/g,' ').trim();
               name=name.replace(/^[^A-Za-z]+/,'').trim();
               if(!name) return;
               window.__attaPhoneCountryPending=false;
