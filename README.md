@@ -21,6 +21,18 @@ The app uses `GET /` on the local proxy for a connection check and `POST /v1/cha
 - Complete-answer system guidance and local conversation history.
 - Cleartext networking is allowed only for localhost; external endpoints must use HTTPS.
 
+## Separate country helper app
+
+This repository also contains an independent Android app module at `tiktok-country-helper/`. It provides a searchable country/region picker, saves the chosen country on the device, and opens TikTok's official sign-up page.
+
+**Important:** TikTok controls its own account registration. The helper cannot force TikTok to use the country selected inside the helper, and it never collects TikTok passwords or verification codes. The user must confirm the country on TikTok's official page.
+
+Build it with:
+
+```bash
+gradle --no-daemon :tiktok-country-helper:assembleDebug
+```
+
 ## Build
 
-GitHub Actions builds a debug APK on every push to `main`. The artifact is named `karaboz-ai-apk`.
+GitHub Actions builds both debug APKs on every push to `main`. Look under the workflow run's Artifacts for `karaboz-ai-apk` and `tiktok-country-helper-apk`.
