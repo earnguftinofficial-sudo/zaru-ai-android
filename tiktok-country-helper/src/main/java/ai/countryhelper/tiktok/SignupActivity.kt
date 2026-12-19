@@ -9,7 +9,6 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -45,7 +44,8 @@ class SignupActivity : Activity() {
                 if (p.size == 3) SignupCountry(p[0], p[1], p[2]) else null
             }.ifEmpty { listOf(selectedCountry) }.sortedBy { it.name.lowercase() }
 
-        // TikTok remains the full-screen page. Our small control floats above it.
+        // TikTok signup stays underneath. The large branded control is our app's
+        // only prominent top action and forwards the tap to TikTok's real footer selector.
         val frame = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -55,7 +55,9 @@ class SignupActivity : Activity() {
             settings.loadsImagesAutomatically = true
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) { pageLoaded = true }
+                override fun onPageFinished(view: WebView, url: String) {
+                    pageLoaded = true
+                }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val scheme = request.url.scheme?.lowercase()
                     return scheme != "http" && scheme != "https"
@@ -66,41 +68,41 @@ class SignupActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
 
-        val overlay = LinearLayout(this).apply {
+        val topPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(10))
-            setBackgroundColor(Color.argb(242, 255, 255, 255))
-            elevation = dp(8).toFloat()
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setBackgroundColor(Color.WHITE)
+            elevation = dp(10).toFloat()
         }
         val title = TextView(this).apply {
-            text = "TikTok sign-up"
-            textSize = 17f
+            text = "Choose TikTok account country"
+            textSize = 21f
             setTextColor(Color.BLACK)
             setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(6))
         }
         selectedCountryText = TextView(this).apply {
-            textSize = 13f
+            textSize = 15f
             setTextColor(Color.DKGRAY)
-            setPadding(0, dp(3), 0, dp(7))
+            setPadding(0, 0, 0, dp(12))
         }
         regionButton = TextView(this).apply {
-            textSize = 15f
+            textSize = 18f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setPadding(dp(16), dp(19), dp(16), dp(19))
             background = GradientDrawable().apply {
-                setColor(Color.BLACK)
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(0, 0, 0))
+                cornerRadius = dp(16).toFloat()
             }
             setOnClickListener { tapTikTokAccountLocation() }
         }
-        overlay.addView(title)
-        overlay.addView(selectedCountryText)
-        overlay.addView(regionButton)
-        frame.addView(overlay, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP
+        topPanel.addView(title)
+        topPanel.addView(selectedCountryText)
+        topPanel.addView(regionButton)
+        frame.addView(topPanel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
         ))
 
         val browserFallback = TextView(this).apply {
@@ -108,16 +110,18 @@ class SignupActivity : Activity() {
             textSize = 13f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(9), dp(10), dp(9))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setBackgroundColor(Color.BLACK)
             setOnClickListener {
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/signup"))) }
-                catch (_: Exception) { Toast.makeText(this@SignupActivity, "No browser available.", Toast.LENGTH_SHORT).show() }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/signup")))
+                } catch (_: Exception) {
+                    Toast.makeText(this@SignupActivity, "No browser available.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
         frame.addView(browserFallback, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
         ))
 
         setContentView(frame)
@@ -127,58 +131,81 @@ class SignupActivity : Activity() {
 
     private fun tapTikTokAccountLocation() {
         if (!pageLoaded) {
-            Toast.makeText(this, "TikTok is still loading.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "TikTok is still loading. Try again in a moment.", Toast.LENGTH_SHORT).show()
             return
         }
-        // Scroll the actual TikTok page to its "account located in ..." footer,
-        // then send a click to that page element. No country/region is spoofed.
+
+        // Find the real footer sentence and click the country-name element inside it,
+        // rather than clicking a helper-owned country label or merely scrolling there.
         val script = """
           (function() {
             const norm = s => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase();
             const all = Array.from(document.querySelectorAll('body *'));
-            const candidates = all.filter(e => {
+            const blocks = all.filter(e => {
               const t = norm(e.innerText || e.textContent);
-              return t.includes('account located in') || t.includes('located in pakistan') ||
-                     t.includes('located in bangladesh') || t.includes('account location');
-            }).filter(e => e.children.length < 5);
-            if (!candidates.length) {
-              window.scrollTo({top: document.documentElement.scrollHeight, behavior:'smooth'});
-              return 'not-found';
-            }
-            const target = candidates.sort((a,b) =>
+              return t.includes('account located in') && t.length < 500;
+            }).sort((a,b) =>
               (a.innerText || a.textContent).length - (b.innerText || b.textContent).length
-            )[0];
-            target.scrollIntoView({behavior:'smooth', block:'center'});
-            setTimeout(() => {
-              let node = target;
-              for (let i=0; i<6 && node; i++, node=node.parentElement) {
-                const role = (node.getAttribute('role') || '').toLowerCase();
-                const tag = node.tagName.toLowerCase();
-                if (tag === 'button' || tag === 'a' || role === 'button' || node.onclick) {
-                  node.click();
-                  return;
-                }
+            );
+            if (!blocks.length) {
+              window.scrollTo({top: document.documentElement.scrollHeight, behavior:'smooth'});
+              return 'footer-not-found';
+            }
+
+            const block = blocks[0];
+            block.scrollIntoView({behavior:'smooth', block:'center'});
+
+            const words = Array.from(block.querySelectorAll('*')).filter(e => {
+              const t = norm(e.innerText || e.textContent);
+              return t.length > 0 && t.length < 80 &&
+                !Array.from(e.children).some(c => norm(c.innerText || c.textContent) === t);
+            }).sort((a,b) =>
+              (a.innerText || a.textContent).length - (b.innerText || b.textContent).length
+            );
+
+            let countryNode = words.find(e => {
+              const t = norm(e.innerText || e.textContent);
+              return t && !t.includes('by continuing') && !t.includes('account located in') &&
+                !t.includes('terms of service') && !t.includes('privacy policy') &&
+                !t.includes('you agree') && !t.includes('acknowledge');
+            });
+
+            if (!countryNode) countryNode = block;
+            let clickable = countryNode;
+            for (let i = 0; i < 7 && clickable; i++, clickable = clickable.parentElement) {
+              const role = norm(clickable.getAttribute('role'));
+              const tag = clickable.tagName.toLowerCase();
+              const style = window.getComputedStyle(clickable);
+              if (tag === 'button' || tag === 'a' || role === 'button' ||
+                  clickable.onclick || style.cursor === 'pointer') {
+                setTimeout(() => clickable.click(), 350);
+                return 'country-control-clicked';
               }
-              target.click();
-              target.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}));
-            }, 500);
-            return 'found';
+            }
+            setTimeout(() => {
+              countryNode.click();
+              countryNode.dispatchEvent(new MouseEvent('click', {
+                bubbles:true, cancelable:true, view:window
+              }));
+            }, 350);
+            return 'country-text-clicked';
           })();
         """.trimIndent()
+
         webView.evaluateJavascript(script) { result ->
-            val msg = if (result?.contains("found") == true && !result.contains("not-found")) {
-                "TikTok ke country/region text par tap kiya. Agar list na khule to neeche Pakistan par khud tap karein."
-            } else {
-                "TikTok ka footer neeche scroll kiya gaya. Neeche Pakistan / account location par tap karein."
+            when {
+                result?.contains("clicked") == true ->
+                    Toast.makeText(this, "TikTok ke asli account-country option ko tap kiya gaya.", Toast.LENGTH_LONG).show()
+                else ->
+                    Toast.makeText(this, "TikTok ka country wala footer nahi mila. Page neeche le jaya gaya; wahan country text par tap karein.", Toast.LENGTH_LONG).show()
             }
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
     }
 
     private fun updateCountryControls() {
         val code = selectedCountry.callingCode.ifBlank { selectedCountry.code }
-        selectedCountryText.text = "Country you want to choose: ${selectedCountry.name} ($code)"
-        regionButton.text = "SELECT TIKTOK ACCOUNT COUNTRY  ·  ${selectedCountry.name}"
+        selectedCountryText.text = "Your chosen country: ${selectedCountry.name} ($code)"
+        regionButton.text = "SELECT COUNTRY  ·  ${selectedCountry.name.uppercase()}"
     }
 
     @Deprecated("Deprecated for broad Android compatibility")
