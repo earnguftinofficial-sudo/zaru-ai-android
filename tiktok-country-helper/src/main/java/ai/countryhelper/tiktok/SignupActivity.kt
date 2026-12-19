@@ -3,6 +3,7 @@ package ai.countryhelper.tiktok
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -24,6 +25,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ImageView
+import android.content.ActivityNotFoundException
+import java.text.SimpleDateFormat
+import java.util.Date
 import android.text.Editable
 import android.text.TextWatcher
 import java.util.Locale
@@ -36,6 +41,10 @@ class SignupActivity : Activity() {
     private lateinit var statusCountry: TextView
     private lateinit var chooseButton: TextView
     private lateinit var pageRoot: FrameLayout
+    private lateinit var topPanel: LinearLayout
+    private lateinit var footerAction: TextView
+    private lateinit var profilePanel: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private var countries: List<SignupCountry> = emptyList()
     private var selectedCountry: SignupCountry = SignupCountry("Pakistan", "PK", "+92")
     private var pageLoaded = false
@@ -78,7 +87,7 @@ class SignupActivity : Activity() {
         }
         pageRoot.addView(webView, FrameLayout.LayoutParams(-1, -1))
 
-        val topPanel = LinearLayout(this).apply {
+        topPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
             setBackgroundColor(Color.WHITE)
@@ -110,7 +119,7 @@ class SignupActivity : Activity() {
         topPanel.addView(chooseButton)
         pageRoot.addView(topPanel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
-        val footerAction = TextView(this).apply {
+        footerAction = TextView(this).apply {
             text = "OPEN TIKTOK ACCOUNT COUNTRY LIST"
             textSize = 13f
             setTextColor(Color.WHITE)
@@ -120,8 +129,19 @@ class SignupActivity : Activity() {
             background = rounded(Color.BLACK, 12)
             setOnClickListener { tapTikTokAccountLocation() }
         }
-        pageRoot.addView(footerAction, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-
+        pageRoot.addView(footerAction, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(62) })
+        bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(dp(12), dp(7), dp(12), dp(7)); setBackgroundColor(Color.WHITE); elevation = dp(12).toFloat()
+        }
+        bottomBar.addView(navItem("＋", "CREATE ACCOUNT", true) { showCreateTab() }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        bottomBar.addView(navItem("●", "ME", false) { showProfile() }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        pageRoot.addView(bottomBar, FrameLayout.LayoutParams(-1, dp(66), Gravity.BOTTOM))
+        profilePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(18))
+            setBackgroundColor(Color.rgb(248, 249, 252)); visibility = View.GONE
+        }
+        pageRoot.addView(profilePanel, FrameLayout.LayoutParams(-1, -1))
         setContentView(pageRoot)
         updateSelectedState()
         webView.loadUrl("https://www.tiktok.com/signup")
@@ -267,6 +287,105 @@ class SignupActivity : Activity() {
           })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
+    }
+
+    private fun navItem(symbol: String, title: String, selected: Boolean, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = "$symbol\n$title"; gravity = Gravity.CENTER; textSize = 12f
+            setTextColor(if (selected) Color.rgb(20, 105, 220) else Color.DKGRAY)
+            typeface = Typeface.DEFAULT_BOLD; setOnClickListener { action() }
+        }
+
+    private fun showCreateTab() {
+        profilePanel.visibility = View.GONE; webView.visibility = View.VISIBLE
+        topPanel.visibility = View.VISIBLE; footerAction.visibility = View.VISIBLE
+        bottomBar.visibility = View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 31 && pageLoaded) webView.setRenderEffect(null)
+    }
+
+    private fun showProfile() {
+        webView.visibility = View.GONE; topPanel.visibility = View.GONE
+        footerAction.visibility = View.GONE; profilePanel.visibility = View.VISIBLE
+        profilePanel.removeAllViews()
+        profilePanel.addView(TextView(this).apply {
+            text = "K  KARABOZ  /  ACCOUNT HUB"; textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(20, 28, 48))
+            setPadding(0, 0, 0, dp(20))
+        })
+        val avatar = ImageView(this).apply {
+            val uri = getSharedPreferences("country_helper", MODE_PRIVATE).getString("profile_photo", null)
+            if (uri != null) try { setImageURI(Uri.parse(uri)) } catch (_: Exception) { setImageResource(android.R.drawable.sym_def_app_icon) }
+            else setImageResource(android.R.drawable.sym_def_app_icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(Color.WHITE, 60); clipToOutline = true
+            setOnClickListener { chooseProfilePhoto() }
+        }
+        profilePanel.addView(avatar, LinearLayout.LayoutParams(dp(92), dp(92)))
+        profilePanel.addView(TextView(this).apply {
+            text = "TAP PHOTO TO CHANGE PROFILE PICTURE"; textSize = 11f
+            setTextColor(Color.GRAY); setPadding(0, dp(8), 0, dp(18))
+        })
+        val prefs = getSharedPreferences("country_helper", MODE_PRIVATE)
+        val records = prefs.getStringSet("created_accounts", emptySet())?.toList().orEmpty().sortedDescending()
+        val countryCounts = records.mapNotNull { it.split("|").firstOrNull() }.distinct()
+        val selected = prefs.getString("selected_country", "PK") ?: "PK"
+        profilePanel.addView(profileCard("YOUR PROFILE", "Karaboz Account Hub"))
+        profilePanel.addView(profileCard("ACCOUNTS YOU LOGGED", records.size.toString()))
+        profilePanel.addView(profileCard("COUNTRIES USED", countryCounts.ifEmpty { listOf("No records yet") }.joinToString(", ")))
+        profilePanel.addView(profileCard("CURRENT COUNTRY", "$selected  \${countryFlag(selected)}"))
+        profilePanel.addView(TextView(this).apply {
+            text = "＋  I CREATED A TIKTOK ACCOUNT"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setPadding(dp(12), dp(15), dp(12), dp(15))
+            background = rounded(Color.rgb(20, 105, 220), 14)
+            setOnClickListener {
+                val code = prefs.getString("selected_country", "PK") ?: "PK"
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+                val updated = (prefs.getStringSet("created_accounts", emptySet()) ?: emptySet()).toMutableSet()
+                updated.add("$code|$stamp")
+                prefs.edit().putStringSet("created_accounts", updated).apply()
+                showProfile()
+                Toast.makeText(this@SignupActivity, "Account record saved on this device.", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
+        profilePanel.addView(TextView(this).apply {
+            text = "ACCOUNT HISTORY"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.GRAY); setPadding(0, dp(18), 0, dp(8))
+        })
+        val history = ScrollView(this)
+        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        records.forEach { record ->
+            val parts = record.split("|", limit = 2)
+            items.addView(profileCard(parts.getOrElse(0) { "?" }, parts.getOrElse(1) { "" }))
+        }
+        if (records.isEmpty()) items.addView(profileCard("No records yet", "Tap the button above after creating an account."))
+        history.addView(items); profilePanel.addView(history, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun profileCard(title: String, value: String): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = rounded(Color.WHITE, 14); elevation = dp(1).toFloat()
+            addView(TextView(this@SignupActivity).apply {
+                text = title; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.GRAY)
+            })
+            addView(TextView(this@SignupActivity).apply {
+                text = value; textSize = 16f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(25, 32, 45)); setPadding(0, dp(4), 0, 0)
+            })
+        }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) } }
+
+    private fun chooseProfilePhoto() {
+        try { startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, "Choose profile photo"), 701) }
+        catch (_: ActivityNotFoundException) { Toast.makeText(this, "No photo picker available.", Toast.LENGTH_SHORT).show() }
+    }
+
+    @Deprecated("Legacy result API used for compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 701 && resultCode == Activity.RESULT_OK) {
+            val uri = data?.data ?: return
+            getSharedPreferences("country_helper", MODE_PRIVATE).edit().putString("profile_photo", uri.toString()).apply()
+            if (profilePanel.visibility == View.VISIBLE) showProfile()
+        }
     }
 
     private fun tapTikTokAccountLocation() {
