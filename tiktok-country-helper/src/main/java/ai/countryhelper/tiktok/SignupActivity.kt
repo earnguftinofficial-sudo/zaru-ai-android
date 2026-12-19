@@ -83,6 +83,7 @@ class SignupActivity : Activity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     pageLoaded = true
                     applyEmailOnlyMode()
+                    syncTikTokPhoneCountry()
                     if (!firstPickerShown) {
                         firstPickerShown = true
                         showCountryPicker()
@@ -203,6 +204,7 @@ class SignupActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= 31) webView.setRenderEffect(null)
                 updateSelectedState()
                 updateTikTokCountryLabel()
+                syncTikTokPhoneCountry()
             }
         }
         card.addView(heading)
@@ -275,6 +277,64 @@ class SignupActivity : Activity() {
               window.__attaSignupFilter = new MutationObserver(hideUnwantedProviders);
               window.__attaSignupFilter.observe(document.documentElement,{childList:true,subtree:true});
             }
+          })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    // Keep TikTok's phone-country selector aligned with the country chosen in this app.
+    // TikTok renders this control dynamically, so observe DOM changes and select the
+    // matching country whenever its signup form or country menu appears.
+    private fun syncTikTokPhoneCountry() {
+        if (!pageLoaded) return
+        val wantedName = JSONObject.quote(selectedCountry.name)
+        val wantedCode = JSONObject.quote(selectedCountry.callingCode)
+        val js = """
+          (function(){
+            const wantedName = $wantedName;
+            const wantedCode = $wantedCode;
+            const norm = s => (s || '').replace(/\\s+/g,' ').trim().toLowerCase();
+            const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
+            const choose = () => {
+              const name = norm(wantedName);
+              const code = norm(wantedCode);
+              const controls = Array.from(document.querySelectorAll('button,[role="button"],[aria-haspopup],input'))
+                .filter(visible);
+              const selector = controls.find(e => {
+                const t = norm((e.innerText || e.value || '') + ' ' +
+                  (e.getAttribute('aria-label') || '') + ' ' +
+                  (e.getAttribute('title') || ''));
+                return (/\\+\\d{1,4}/.test(t) || /united states|india|pakistan|country\\/region|select country/.test(t))
+                  && !/account located in/.test(t);
+              });
+              if (selector && !norm(selector.innerText || selector.value || '').includes(name)
+                  && !norm(selector.innerText || selector.value || '').includes(code)) {
+                selector.click();
+                setTimeout(() => {
+                  const options = Array.from(document.querySelectorAll(
+                    '[role="option"],[role="menuitem"],li,button,[role="button"],div'
+                  )).filter(visible);
+                  const match = options
+                    .filter(e => {
+                      const t = norm(e.innerText || e.getAttribute('aria-label') || '');
+                      return t && t.length < 100 &&
+                        (t === name || t.startsWith(name + ' ') || t.includes(name + ' ' + code) ||
+                         (t.includes(name) && t.includes(code)));
+                    })
+                    .sort((a,b) => (a.innerText || '').length - (b.innerText || '').length)[0];
+                  if (match) match.click();
+                }, 350);
+              }
+            };
+            choose();
+            if (!window.__attaPhoneCountryObserver) {
+              window.__attaPhoneCountryObserver = new MutationObserver(() => {
+                if (window.__attaPhoneCountryTimer) clearTimeout(window.__attaPhoneCountryTimer);
+                window.__attaPhoneCountryTimer = setTimeout(choose, 250);
+              });
+              window.__attaPhoneCountryObserver.observe(document.documentElement,{childList:true,subtree:true});
+            }
+            return 'country-sync-installed';
           })();
         """.trimIndent()
         webView.evaluateJavascript(js, null)
