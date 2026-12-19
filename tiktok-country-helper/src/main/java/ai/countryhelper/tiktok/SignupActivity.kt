@@ -265,7 +265,33 @@ class SignupActivity : Activity() {
         fun onEmailSignupRequested() {
             runOnUiThread {
                 emailSignupPending = true
-                showCountryPicker()
+                tapTikTokAccountLocation()
+            }
+        }
+
+        @JavascriptInterface
+        fun onTikTokCountrySelected(countryName: String) {
+            runOnUiThread {
+                val match = countries.firstOrNull {
+                    it.name.equals(countryName.trim(), ignoreCase = true)
+                }
+                if (match != null) {
+                    selectedCountry = match
+                    updateSelectedState()
+                    syncTikTokPhoneCountry()
+                    if (emailSignupPending) {
+                        emailSignupPending = false
+                        webView.evaluateJavascript(
+                            "window.__attaResumeEmailSignup && window.__attaResumeEmailSignup()", null
+                        )
+                    }
+                } else {
+                    Toast.makeText(
+                        this@SignupActivity,
+                        "TikTok country selection could not be matched. Please choose again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -770,16 +796,41 @@ class SignupActivity : Activity() {
         }
         val js = """
           (function(){
-            const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLowerCase();
+            const norm=s=>(s||'').replace(/\\s+/g,' ').trim();
+            const findCountry=()=>{
+              const nodes=Array.from(document.querySelectorAll('body *')).filter(e=>{
+                const t=norm(e.innerText||e.textContent);
+                return /account located in/i.test(t) && t.length<500;
+              }).sort((a,b)=>(a.innerText||a.textContent).length-(b.innerText||b.textContent).length);
+              if(!nodes.length) return '';
+              const text=norm(nodes[0].innerText||nodes[0].textContent);
+              const m=text.match(/account located in\\s+(.+?)(?:,|\\.|\\s+you agree|$)/i);
+              return m ? m[1].trim() : '';
+            };
+            const before=findCountry();
+            if(window.__attaCountryWatch) window.__attaCountryWatch.disconnect();
+            let changed=false, timer=null;
+            window.__attaCountryWatch=new MutationObserver(()=>{
+              if(timer) clearTimeout(timer);
+              timer=setTimeout(()=>{
+                const current=findCountry();
+                if(current && current.toLowerCase()!==before.toLowerCase() && !changed){
+                  changed=true;
+                  window.__attaCountryWatch.disconnect();
+                  if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokCountrySelected(current);
+                }
+              },700);
+            });
+            window.__attaCountryWatch.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true});
             const nodes=Array.from(document.querySelectorAll('body *')).filter(e=>{
-              const t=norm(e.innerText||e.textContent);
+              const t=(e.innerText||e.textContent||'').toLowerCase();
               return t.includes('account located in') && t.length<500;
             }).sort((a,b)=>(a.innerText||a.textContent).length-(b.innerText||b.textContent).length);
             if(!nodes.length){window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});return 'not-found';}
             const block=nodes[0]; block.scrollIntoView({behavior:'smooth',block:'center'});
             let n=block;
             for(let i=0;i<8&&n;i++,n=n.parentElement){
-              const tag=n.tagName.toLowerCase(), role=norm(n.getAttribute('role'));
+              const tag=n.tagName.toLowerCase(), role=(n.getAttribute('role')||'').toLowerCase();
               if(tag==='button'||tag==='a'||role==='button'||n.onclick||getComputedStyle(n).cursor==='pointer'){n.click();return 'clicked';}
             }
             block.click(); return 'clicked';
