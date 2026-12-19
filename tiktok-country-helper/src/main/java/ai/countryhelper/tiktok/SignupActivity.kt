@@ -278,6 +278,17 @@ class SignupActivity : Activity() {
             if (window.__attaEmailGateInstalled) return 'already-installed';
             window.__attaEmailGateInstalled = true;
             window.__attaEmailPendingElement = null;
+            window.__attaChooseEmailTab = function(){
+              const norm = s => (s || '').replace(/\\s+/g,' ').trim().toLowerCase();
+              const emailInput = document.querySelector('input[type="email"],input[autocomplete="email"],input[name*="email" i]');
+              if (emailInput) { emailInput.focus(); return true; }
+              const controls = Array.from(document.querySelectorAll('button,[role="tab"],[role="button"],a'));
+              const tab = controls.find(e => /^(email|email address)$/.test(norm(
+                e.innerText || e.getAttribute('aria-label') || e.getAttribute('data-e2e')
+              )));
+              if (tab) { tab.click(); return true; }
+              return false;
+            };
             window.__attaResumeEmailSignup = function(){
               const el = window.__attaEmailPendingElement;
               window.__attaEmailPendingElement = null;
@@ -285,6 +296,12 @@ class SignupActivity : Activity() {
                 window.__attaBypassEmailGate = true;
                 el.click();
                 window.__attaBypassEmailGate = false;
+                let attempts = 0;
+                const selectEmail = function(){
+                  if (window.__attaChooseEmailTab() || ++attempts >= 24) return;
+                  setTimeout(selectEmail, 350);
+                };
+                setTimeout(selectEmail, 450);
               }
             };
             document.addEventListener('click', function(ev){
@@ -396,7 +413,7 @@ class SignupActivity : Activity() {
 
     private fun updateSelectedState() {
         val code = selectedCountry.callingCode.ifBlank { selectedCountry.code }
-        statusTitle.text = "YOUR COUNTRY IS SELECTED FOR TIKTOK ACCOUNT"
+        statusTitle.text = "COUNTRY SELECTED IN THIS APP"
         statusCountry.text = "${countryFlag(selectedCountry.code)}  ${selectedCountry.name}  ·  $code"
         getSharedPreferences("country_helper", MODE_PRIVATE).edit()
             .putString("selected_country", selectedCountry.code).apply()
