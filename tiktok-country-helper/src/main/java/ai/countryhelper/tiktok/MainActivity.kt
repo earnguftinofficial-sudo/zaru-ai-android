@@ -97,7 +97,15 @@ class MainActivity : Activity() {
             selectedCountryCode = "PK"
         }
 
-        buildScreen()
+        val countryList = ArrayList(countries.map { "${it.name}|${it.code}|${it.callingCode}" })
+        val saved = countries.firstOrNull { it.code == selectedCountryCode } ?: countries.first()
+        startActivity(Intent(this, SignupActivity::class.java).apply {
+            putExtra(SignupActivity.EXTRA_COUNTRY_NAME, saved.name)
+            putExtra(SignupActivity.EXTRA_COUNTRY_CODE, saved.code)
+            putExtra(SignupActivity.EXTRA_CALLING_CODE, saved.callingCode.ifBlank { saved.code })
+            putStringArrayListExtra(SignupActivity.EXTRA_COUNTRIES, countryList)
+        })
+        finish()
     }
 
     private fun buildScreen() {
