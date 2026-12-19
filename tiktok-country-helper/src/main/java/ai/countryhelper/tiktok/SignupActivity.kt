@@ -367,7 +367,7 @@ class SignupActivity : Activity() {
         profilePanel.addView(profileCard("YOUR PROFILE", "Karaboz Account Hub"))
         profilePanel.addView(profileCard("ACCOUNTS YOU LOGGED", records.size.toString()))
         profilePanel.addView(profileCard("COUNTRIES USED", countryCounts.ifEmpty { listOf("No records yet") }.joinToString(", ")))
-        profilePanel.addView(profileCard("CURRENT COUNTRY", "$selected  \${countryFlag(selected)}"))
+        profilePanel.addView(profileCard("CURRENT COUNTRY", "$selected  ${countryFlag(selected)}"))
         profilePanel.addView(TextView(this).apply {
             text = "＋  I CREATED A TIKTOK ACCOUNT"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(Color.WHITE); setPadding(dp(12), dp(15), dp(12), dp(15))
