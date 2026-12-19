@@ -351,7 +351,7 @@ class SignupActivity : Activity() {
                   .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
                 const sentence=candidates[0];
                 if(!sentence) return 'no-email-country';
-                const match=norm(sentence.innerText).match(/account located in\\s+([^,.;]+)/i);
+                const match=norm(sentence.innerText).match(/account located in\s+([^,.;]+)/i);
                 if(!match) return 'email-country-name-not-found';
                 const country=norm(match[1]);
                 const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
