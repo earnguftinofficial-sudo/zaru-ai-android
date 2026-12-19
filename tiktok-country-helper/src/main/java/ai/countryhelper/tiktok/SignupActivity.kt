@@ -36,6 +36,10 @@ import java.net.URL
 import java.io.OutputStreamWriter
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.security.MessageDigest
+import java.security.SecureRandom
+import android.util.Base64
+import java.net.URLEncoder
 
 private data class SignupCountry(val name: String, val code: String, val callingCode: String)
 
@@ -149,7 +153,8 @@ class SignupActivity : Activity() {
         pageRoot.addView(profilePanel, FrameLayout.LayoutParams(-1, -1).apply { bottomMargin = dp(66) })
         setContentView(pageRoot)
         updateSelectedState()
-        webView.loadUrl("https://www.tiktok.com/signup")
+        if (intent?.data?.scheme == "attaabroad") handleGoogleCallback(intent.data!!)
+                webView.loadUrl("https://www.tiktok.com/signup")
     }
 
     private fun showCountryPicker() {
@@ -373,12 +378,7 @@ class SignupActivity : Activity() {
             text = "G  SIGN IN WITH GOOGLE"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setTextColor(Color.rgb(30, 70, 140))
             setPadding(dp(12), dp(14), dp(12), dp(14)); background = rounded(Color.WHITE, 14)
-            setOnClickListener {
-                AlertDialog.Builder(this@SignupActivity)
-                    .setTitle("Google sign-in setup required")
-                    .setMessage("The Google login screen is ready to be connected, but real sign-in needs this app's Firebase google-services.json or Google OAuth Web Client ID. No Google account credentials should be entered into TikTok's page.")
-                    .setPositiveButton("OK", null).show()
-            }
+            setOnClickListener { beginGoogleLogin() }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(10) })
         profilePanel.addView(profileCard("YOUR PROFILE", "Karaboz Account Hub"))
         profilePanel.addView(profileCard("ACCOUNTS YOU LOGGED", records.size.toString()))
@@ -410,6 +410,96 @@ class SignupActivity : Activity() {
         }
         if (records.isEmpty()) items.addView(profileCard("No records yet", "Tap the button above after creating an account."))
         history.addView(items); profilePanel.addView(history, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun beginGoogleLogin() {
+        try {
+            val verifierBytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            val verifier = Base64.encodeToString(verifierBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            val challenge = Base64.encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
+                Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+            )
+            val stateBytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+            val state = Base64.encodeToString(stateBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            getSharedPreferences("country_helper", MODE_PRIVATE).edit()
+                .putString("google_pkce_verifier", verifier)
+                .putString("google_oauth_state", state).apply()
+            val callback = "attaabroad://auth/callback"
+            val url = "https://ygjpecqyrmdbtfbynhee.supabase.co/auth/v1/authorize" +
+                "?provider=google&redirect_to=" + URLEncoder.encode(callback, "UTF-8") +
+                "&code_challenge=" + URLEncoder.encode(challenge, "UTF-8") +
+                "&code_challenge_method=s256&state=" + URLEncoder.encode(state, "UTF-8")
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            AlertDialog.Builder(this).setTitle("Google sign-in")
+                .setMessage(e.message ?: "Could not start Google sign-in.")
+                .setPositiveButton("OK", null).show()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.let { handleGoogleCallback(it) }
+    }
+
+    private fun handleGoogleCallback(uri: Uri) {
+        if (uri.scheme != "attaabroad" || uri.host != "auth" || uri.path != "/callback") return
+        val prefs = getSharedPreferences("country_helper", MODE_PRIVATE)
+        val returnedState = uri.getQueryParameter("state")
+        val savedState = prefs.getString("google_oauth_state", null)
+        val code = uri.getQueryParameter("code")
+        if (returnedState != savedState || code.isNullOrBlank()) {
+            val error = uri.getQueryParameter("error_description") ?: "Google sign-in was cancelled or could not be verified."
+            runOnUiThread { AlertDialog.Builder(this).setTitle("Google sign-in").setMessage(error).setPositiveButton("OK", null).show() }
+            return
+        }
+        val verifier = prefs.getString("google_pkce_verifier", null) ?: run {
+            Toast.makeText(this, "Please try Google sign-in again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        prefs.edit().remove("google_pkce_verifier").remove("google_oauth_state").apply()
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val apiKey = "sb_publishable_jorjRkSFiZsvejzI365VgA_dBifQpgg"
+                val body = JSONObject().put("auth_code", code).put("code_verifier", verifier)
+                val session = JSONObject(httpJson(
+                    "https://ygjpecqyrmdbtfbynhee.supabase.co/auth/v1/token?grant_type=pkce",
+                    apiKey, null, body.toString(), "POST"
+                ))
+                val accessToken = session.optString("access_token")
+                val user = session.optJSONObject("user") ?: throw IllegalStateException("Google did not return a user profile.")
+                val userId = user.optString("id")
+                val email = user.optString("email")
+                val metadata = user.optJSONObject("user_metadata") ?: JSONObject()
+                val fullName = metadata.optString("full_name", metadata.optString("name", ""))
+                if (accessToken.isBlank() || userId.isBlank()) throw IllegalStateException("Google login did not return a valid session.")
+                prefs.edit()
+                    .putString("atta_access_token", accessToken)
+                    .putString("atta_refresh_token", session.optString("refresh_token"))
+                    .putString("atta_user_id", userId)
+                    .putString("atta_email", email)
+                    .putString("atta_full_name", fullName)
+                    .apply()
+                val profile = JSONObject().put("id", userId).put("email", email).put("full_name", fullName)
+                httpJson(
+                    "https://ygjpecqyrmdbtfbynhee.supabase.co/rest/v1/atta_profiles?on_conflict=id",
+                    apiKey, accessToken, profile.toString(), "POST",
+                    "resolution=merge-duplicates,return=minimal"
+                )
+                runOnUiThread {
+                    Toast.makeText(this, "Google login successful!", Toast.LENGTH_LONG).show()
+                    showProfile()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Google sign-in failed")
+                        .setMessage(e.message ?: "Could not complete Google sign-in.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }
     }
 
     private fun showEmailAuthDialog() {
