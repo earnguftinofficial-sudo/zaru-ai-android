@@ -356,7 +356,7 @@ class SignupActivity : Activity() {
                 .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
               const sentence=candidates[0];
               if(!sentence) return 'no-account-location-text';
-              const match=norm(sentence.innerText).match(/account located in\\s+([^,.;]+)/i);
+              const match=norm(sentence.innerText).match(/account located in\s+([^,.;]+)/i);
               if(!match) return 'account-country-name-not-found';
               const country=norm(match[1]);
               const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
@@ -484,7 +484,7 @@ class SignupActivity : Activity() {
           (function(){
             const wantedName = $wantedName;
             const wantedCode = $wantedCode;
-            const norm = s => (s || '').replace(/\\s+/g,' ').trim().toLowerCase();
+            const norm = s => (s || '').replace(/\s+/g,' ').trim().toLowerCase();
             const visible = e => !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length));
             const choose = () => {
               const name = norm(wantedName);
