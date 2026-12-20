@@ -290,7 +290,10 @@ class SignupActivity : Activity() {
             runOnUiThread {
                 activeSignupMode = if (mode == "email") "email" else "phone"
                 val match = countries.firstOrNull { it.name.equals(countryName.trim(), true) }
-                if (match != null && activeSignupMode == "email") emailSelectedCountry = match
+                if (match != null) {
+                    if (activeSignupMode == "email") emailSelectedCountry = match
+                    else phoneSelectedCountry = match
+                }
                 updateSelectedState()
             }
         }
@@ -397,29 +400,14 @@ class SignupActivity : Activity() {
               const mode=modeOf(input);
               if(mode!==lastMode){
                 lastMode=mode;
-                const trigger=mode==='phone'?window.__attaFindSignupCountry(input):null;
-                const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
-                const m=label.match(/([A-Za-z][A-Za-z .'-]*)\s*\+\d{1,4}/);
-                if(mode==='phone'&&m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
-                if(mode==='email'){
-                  const loc=readAccountLocation();
-                  if(loc&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokAccountLocation(mode,loc);
-                }
+                lastEmailLocation='';
               }
-              if(mode==='email'){
-                const loc=readAccountLocation();
-                if(loc&&loc!==lastEmailLocation){
-                  lastEmailLocation=loc;
-                  if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokAccountLocation(mode,loc);
-                }
-              } else {
-                const trigger=window.__attaFindSignupCountry(input);
-                const label=trigger?norm(trigger.innerText||trigger.getAttribute('aria-label')||''):'';
-                if(label&&label!==lastPhoneCountry){
-                  lastPhoneCountry=label;
-                  const m=label.match(/([A-Za-z][A-Za-z .'-]*)\s*\+\d{1,4}/);
-                  if(m&&window.AttaSignupBridge) window.AttaSignupBridge.onTikTokSignupFormReady(mode,m[1].trim());
-                }
+              // The country shown in TikTok's "account located in ..." sentence
+              // is the account region. Do not derive it from the phone dial-code field.
+              const loc=readAccountLocation();
+              if(loc && loc!==lastEmailLocation){
+                lastEmailLocation=loc;
+                if(window.AttaSignupBridge) window.AttaSignupBridge.onTikTokAccountLocation(mode,loc);
               }
             };
             window.__attaLastSignupMode=()=>lastMode;
