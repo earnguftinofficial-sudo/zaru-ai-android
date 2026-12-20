@@ -352,14 +352,13 @@ class SignupActivity : Activity() {
                 .find(e=>/\+\d{1,4}/.test(norm(e.innerText||e.getAttribute('aria-label')||'')) && norm(e.innerText).length<35);
             };
             window.__attaOpenActiveCountry=function(){
-              const input=window.__attaFindSignupInput();
-              if(!input) return 'no-input';
+              // Also support TikTok's first signup screen, before phone/email input exists.
               const candidates=Array.from(document.querySelectorAll('body *')).filter(visible)
-                .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<220)
+                .filter(e=>/(?:account\s+)?located\s+in/i.test(norm(e.innerText))&&norm(e.innerText).length<260)
                 .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
               const sentence=candidates[0];
               if(!sentence) return 'no-account-location-text';
-              const match=norm(sentence.innerText).match(/account located in\s+([^,.;]+)/i);
+              const match=norm(sentence.innerText).match(/(?:account\s+)?located\s+in\s+([^,.;]+)/i);
               if(!match) return 'account-country-name-not-found';
               const country=norm(match[1]);
               const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
