@@ -380,7 +380,7 @@ class SignupActivity : Activity() {
               const trigger=window.__attaFindSignupCountry(input);
               if(!trigger) return 'no-selector';
               const triggerLabel=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
-              const prefix=triggerLabel.match(/^(.+?)\\s*\\+\\d{1,4}/);
+              const prefix=triggerLabel.match(/^(.+?)\s*\+\d{1,4}/);
               if(!prefix) return 'phone-country-label-not-found';
               const countryLabel=(prefix[1].match(/[A-Za-z][A-Za-z .'-]*$/)||[])[0]?.trim();
               if(!countryLabel) return 'phone-country-label-not-found';
