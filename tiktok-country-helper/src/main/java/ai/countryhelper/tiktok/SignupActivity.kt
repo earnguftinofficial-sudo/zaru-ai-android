@@ -345,67 +345,36 @@ class SignupActivity : Activity() {
             window.__attaOpenActiveCountry=function(){
               const input=window.__attaFindSignupInput();
               if(!input) return 'no-input';
-              if(modeOf(input)==='email'){
-                const candidates=Array.from(document.querySelectorAll('body *')).filter(visible)
-                  .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<220)
-                  .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
-                const sentence=candidates[0];
-                if(!sentence) return 'no-email-country';
-                const match=norm(sentence.innerText).match(/account located in\s+([^,.;]+)/i);
-                if(!match) return 'email-country-name-not-found';
-                const country=norm(match[1]);
-                const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
-                let node=null, start=-1;
-                while((node=walker.nextNode())){
-                  start=node.textContent.toLowerCase().indexOf(country.toLowerCase());
-                  if(start>=0) break;
-                }
-                if(!node||start<0) return 'email-country-text-not-found';
-                const range=document.createRange();
-                range.setStart(node,start);
-                range.setEnd(node,start+country.length);
-                const rect=range.getBoundingClientRect();
-                if(!rect||(!rect.width&&!rect.height)) return 'email-country-no-position';
-                const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
-                const target=document.elementFromPoint(x,y);
-                if(!target) return 'email-country-no-target';
-                const opts={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y};
-                try { target.dispatchEvent(new PointerEvent('pointerdown',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
-                target.dispatchEvent(new MouseEvent('mousedown',opts));
-                try { target.dispatchEvent(new PointerEvent('pointerup',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
-                target.dispatchEvent(new MouseEvent('mouseup',opts));
-                target.dispatchEvent(new MouseEvent('click',opts));
-                return 'tapped-email-country';
-              }
-              const trigger=window.__attaFindSignupCountry(input);
-              if(!trigger) return 'no-selector';
-              const triggerLabel=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
-              const prefix=triggerLabel.match(/^(.+?)\s*\+\d{1,4}/);
-              if(!prefix) return 'phone-country-label-not-found';
-              const countryLabel=(prefix[1].match(/[A-Za-z][A-Za-z .'-]*$/)||[])[0]?.trim();
-              if(!countryLabel) return 'phone-country-label-not-found';
-              const walker=document.createTreeWalker(trigger,NodeFilter.SHOW_TEXT);
+              const candidates=Array.from(document.querySelectorAll('body *')).filter(visible)
+                .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<220)
+                .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
+              const sentence=candidates[0];
+              if(!sentence) return 'no-account-location-text';
+              const match=norm(sentence.innerText).match(/account located in\\s+([^,.;]+)/i);
+              if(!match) return 'account-country-name-not-found';
+              const country=norm(match[1]);
+              const walker=document.createTreeWalker(sentence,NodeFilter.SHOW_TEXT);
               let node=null, start=-1;
               while((node=walker.nextNode())){
-                start=node.textContent.toLowerCase().indexOf(countryLabel.toLowerCase());
+                start=node.textContent.toLowerCase().indexOf(country.toLowerCase());
                 if(start>=0) break;
               }
-              if(!node||start<0) return 'phone-country-text-not-found';
+              if(!node||start<0) return 'account-country-text-not-found';
               const range=document.createRange();
               range.setStart(node,start);
-              range.setEnd(node,start+countryLabel.length);
+              range.setEnd(node,start+country.length);
               const rect=range.getBoundingClientRect();
-              if(!rect||(!rect.width&&!rect.height)) return 'phone-country-no-position';
+              if(!rect||(!rect.width&&!rect.height)) return 'account-country-no-position';
               const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
               const target=document.elementFromPoint(x,y);
-              if(!target) return 'phone-country-no-target';
+              if(!target) return 'account-country-no-target';
               const opts={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y};
               try { target.dispatchEvent(new PointerEvent('pointerdown',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
               target.dispatchEvent(new MouseEvent('mousedown',opts));
               try { target.dispatchEvent(new PointerEvent('pointerup',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
               target.dispatchEvent(new MouseEvent('mouseup',opts));
               target.dispatchEvent(new MouseEvent('click',opts));
-              return 'tapped-phone-country-label';
+              return 'tapped-account-location-country';
             };
             let lastMode='';
             let pendingMode='';
