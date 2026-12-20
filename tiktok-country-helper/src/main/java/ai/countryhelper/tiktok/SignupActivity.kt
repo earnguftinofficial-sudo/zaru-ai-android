@@ -386,23 +386,18 @@ class SignupActivity : Activity() {
             let lastEmailLocation='';
             const readAccountLocation=()=>{
               const els=Array.from(document.querySelectorAll('body *')).filter(visible)
-                .filter(e=>/account located in/i.test(norm(e.innerText))&&norm(e.innerText).length<180)
+                .filter(e=>/(?:account\\s+)?located\\s+in/i.test(norm(e.innerText))&&norm(e.innerText).length<220)
                 .sort((a,b)=>norm(a.innerText).length-norm(b.innerText).length);
               if(!els.length) return '';
               const text=norm(els[0].innerText);
-              const m=text.match(/account located in\s+([A-Za-z][A-Za-z .'-]*)/i);
+              const m=text.match(/(?:account\\s+)?located\\s+in\\s+([A-Za-z][A-Za-z .'-]*?)(?=,|\\s+you\\s+agree|\\s+to\\s+our|$)/i);
               return m?m[1].trim():'';
             };
             const report=()=>{
               const input=window.__attaFindSignupInput();
-              if(!input) return;
-              const mode=modeOf(input);
-              if(mode!==lastMode){
-                lastMode=mode;
-                lastEmailLocation='';
-              }
-              // The country shown in TikTok's "account located in ..." sentence
-              // is the account region. Do not derive it from the phone dial-code field.
+              const mode=input?modeOf(input):(lastMode||'phone');
+              if(mode!==lastMode){ lastMode=mode; lastEmailLocation=''; }
+              // Read TikTok's account-location sentence on every signup screen, including after country selection.
               const loc=readAccountLocation();
               if(loc && loc!==lastEmailLocation){
                 lastEmailLocation=loc;
