@@ -134,17 +134,10 @@ class SignupActivity : Activity() {
         topPanel.addView(chooseButton)
         pageRoot.addView(topPanel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(132) })
 
-        footerAction = TextView(this).apply {
-            text = "OPEN TIKTOK ACCOUNT COUNTRY LIST"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = rounded(Color.BLACK, 12)
-            setOnClickListener { tapTikTokAccountLocation() }
-        }
-        pageRoot.addView(footerAction, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(62) })
+        // The old black "OPEN TIKTOK ACCOUNT COUNTRY LIST" bar covered TikTok's
+        // own account-location control. Keep the legacy view reference hidden,
+        // but do not add that bar to the screen.
+        footerAction = TextView(this).apply { visibility = View.GONE }
         bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(dp(12), dp(7), dp(12), dp(7)); setBackgroundColor(Color.WHITE); elevation = dp(12).toFloat()
