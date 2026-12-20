@@ -379,8 +379,33 @@ class SignupActivity : Activity() {
               }
               const trigger=window.__attaFindSignupCountry(input);
               if(!trigger) return 'no-selector';
-              trigger.click();
-              return 'opened-phone-country';
+              const triggerLabel=norm(trigger.innerText||trigger.getAttribute('aria-label')||'');
+              const prefix=triggerLabel.match(/^(.+?)\\s*\\+\\d{1,4}/);
+              if(!prefix) return 'phone-country-label-not-found';
+              const countryLabel=(prefix[1].match(/[A-Za-z][A-Za-z .'-]*$/)||[])[0]?.trim();
+              if(!countryLabel) return 'phone-country-label-not-found';
+              const walker=document.createTreeWalker(trigger,NodeFilter.SHOW_TEXT);
+              let node=null, start=-1;
+              while((node=walker.nextNode())){
+                start=node.textContent.toLowerCase().indexOf(countryLabel.toLowerCase());
+                if(start>=0) break;
+              }
+              if(!node||start<0) return 'phone-country-text-not-found';
+              const range=document.createRange();
+              range.setStart(node,start);
+              range.setEnd(node,start+countryLabel.length);
+              const rect=range.getBoundingClientRect();
+              if(!rect||(!rect.width&&!rect.height)) return 'phone-country-no-position';
+              const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+              const target=document.elementFromPoint(x,y);
+              if(!target) return 'phone-country-no-target';
+              const opts={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y};
+              try { target.dispatchEvent(new PointerEvent('pointerdown',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
+              target.dispatchEvent(new MouseEvent('mousedown',opts));
+              try { target.dispatchEvent(new PointerEvent('pointerup',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
+              target.dispatchEvent(new MouseEvent('mouseup',opts));
+              target.dispatchEvent(new MouseEvent('click',opts));
+              return 'tapped-phone-country-label';
             };
             let lastMode='';
             let pendingMode='';
