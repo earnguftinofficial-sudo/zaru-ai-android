@@ -62,6 +62,7 @@ class SignupActivity : Activity() {
     private var phoneSelectedCountry: SignupCountry? = null
     private var emailSelectedCountry: SignupCountry? = null
     private var activeSignupMode = "phone"
+    private var tikTokCountryListOpen = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,7 +125,9 @@ class SignupActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = rounded(Color.BLACK, 14)
-            setOnClickListener { openActiveTikTokCountryPicker() }
+            setOnClickListener {
+                if (tikTokCountryListOpen) clickTikTokOriginalDone() else openActiveTikTokCountryPicker()
+            }
         }
         topPanel.addView(statusTitle)
         topPanel.addView(statusCountry)
@@ -308,9 +311,12 @@ class SignupActivity : Activity() {
         @JavascriptInterface
         fun onTikTokCountryListVisibility(visible: Boolean) {
             runOnUiThread {
-                val visibility = if (visible) View.GONE else View.VISIBLE
-                topPanel.visibility = visibility
-                footerAction.visibility = visibility
+                tikTokCountryListOpen = visible
+                topPanel.visibility = View.VISIBLE
+                footerAction.visibility = if (visible) View.GONE else View.VISIBLE
+                chooseButton.text = if (visible) "DONE" else "CHANGE COUNTRY"
+                statusTitle.visibility = if (visible) View.GONE else View.VISIBLE
+                statusCountry.visibility = if (visible) View.GONE else View.VISIBLE
             }
         }
     }
@@ -368,13 +374,9 @@ class SignupActivity : Activity() {
               const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
               const target=document.elementFromPoint(x,y);
               if(!target) return 'account-country-no-target';
-              const opts={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y};
-              try { target.dispatchEvent(new PointerEvent('pointerdown',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
-              target.dispatchEvent(new MouseEvent('mousedown',opts));
-              try { target.dispatchEvent(new PointerEvent('pointerup',{...opts,pointerId:1,pointerType:'touch',isPrimary:true})); } catch(e) {}
-              target.dispatchEvent(new MouseEvent('mouseup',opts));
-              target.dispatchEvent(new MouseEvent('click',opts));
-              return 'tapped-account-location-country';
+              const clickable=target.closest('a,button,[role="button"],[tabindex]')||target;
+              clickable.click();
+              return 'tapped-exact-account-country-name';
             };
             let lastMode='';
             let pendingMode='';
@@ -542,8 +544,31 @@ class SignupActivity : Activity() {
     private fun openActiveTikTokCountryPicker() {
         if (!pageLoaded) return
         webView.evaluateJavascript("window.__attaOpenActiveCountry && window.__attaOpenActiveCountry()") { result ->
-            if (result == "\"no-selector\"" || result == "\"no-input\"") {
-                Toast.makeText(this, "TikTok's country button was not found on this screen.", Toast.LENGTH_SHORT).show()
+            if (result == "\"no-input\"" || result == "\"no-account-location-text\"" ||
+                result == "\"account-country-name-not-found\"" || result == "\"account-country-text-not-found\"" ||
+                result == "\"account-country-no-position\"" || result == "\"account-country-no-target\"") {
+                Toast.makeText(this, "TikTok country name could not be located on this page.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun clickTikTokOriginalDone() {
+        if (!pageLoaded) return
+        webView.evaluateJavascript("""
+            (function(){
+              const visible=e=>!!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));
+              const norm=s=>(s||'').replace(/\\s+/g,' ').trim().toLowerCase();
+              const candidates=Array.from(document.querySelectorAll('button,[role="button"],[tabindex]'))
+                .filter(visible)
+                .filter(e=>norm(e.innerText||e.textContent)==='done')
+                .sort((a,b)=>(a.tagName==='BUTTON'?-1:0)-(b.tagName==='BUTTON'?-1:0));
+              if(!candidates.length) return 'original-done-not-found';
+              candidates[0].click();
+              return 'original-done-clicked';
+            })();
+        """.trimIndent()) { result ->
+            if (result == "\"original-done-not-found\"") {
+                Toast.makeText(this, "TikTok کا اصل Done بٹن ابھی نظر نہیں آ رہا۔", Toast.LENGTH_SHORT).show()
             }
         }
     }
