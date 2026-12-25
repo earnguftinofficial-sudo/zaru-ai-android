@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -20,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
     private lateinit var send: Button
+    private lateinit var videoButton: Button
     private lateinit var status: TextView
     private var messages = JSONArray()
     private var busy = false
@@ -134,11 +136,17 @@ class MainActivity : Activity() {
             setPadding(12, 8, 12, 8)
             setBackgroundColor(0xfff0f3f8.toInt())
         }
+        videoButton = Button(this).apply {
+            text = "🎬"
+            contentDescription = "ویڈیو بنائیں"
+            setOnClickListener { generateVideo() }
+        }
         send = Button(this).apply {
             text = "بھیجیں"
             setOnClickListener { sendMessage() }
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(videoButton)
         composer.addView(send)
         root.addView(composer)
         setContentView(root)
@@ -259,6 +267,105 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun generateVideo() {
+        val prompt = input.text.toString().trim()
+        if (prompt.isEmpty() || busy) return
+        if (!isLocalProxy(endpoint())) {
+            Toast.makeText(this, "ویڈیو کے لیے اسی فون کا Termux سرور localhost:8000 استعمال کریں", Toast.LENGTH_LONG).show()
+            return
+        }
+        addBubble(prompt, true)
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
+        persistHistory()
+        input.setText("")
+        busy = true
+        send.isEnabled = false
+        videoButton.isEnabled = false
+        status.text = "ویڈیو کی درخواست بھیجی جا رہی ہے..."
+        thread {
+            var videoUrl: String? = null
+            var error: String? = null
+            try {
+                val submit = (URL(endpoint() + "/creative/jobs").openConnection() as HttpURLConnection)
+                submit.requestMethod = "POST"
+                submit.connectTimeout = 15000
+                submit.readTimeout = 30000
+                submit.doOutput = true
+                submit.setRequestProperty("Content-Type", "application/json")
+                if (token().isNotBlank()) submit.setRequestProperty("Authorization", "Bearer " + token())
+                val payload = JSONObject().put("prompt", "video: " + prompt)
+                submit.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val submitCode = submit.responseCode
+                val submitStream = if (submitCode in 200..299) submit.inputStream else submit.errorStream
+                val submitBody = submitStream.bufferedReader().use { it.readText() }
+                submit.disconnect()
+                if (submitCode !in 200..299) throw Exception("درخواست ناکام (HTTP " + submitCode + "): " + submitBody)
+                val jobId = JSONObject(submitBody).optString("job_id")
+                if (jobId.isBlank()) throw Exception("سرور نے Job ID نہیں دی")
+                var finished = false
+                for (attempt in 0 until 180) {
+                    Thread.sleep(3000)
+                    val check = (URL(endpoint() + "/creative/jobs/" + jobId).openConnection() as HttpURLConnection)
+                    check.requestMethod = "GET"
+                    check.connectTimeout = 12000
+                    check.readTimeout = 20000
+                    if (token().isNotBlank()) check.setRequestProperty("Authorization", "Bearer " + token())
+                    val checkCode = check.responseCode
+                    val checkStream = if (checkCode in 200..299) check.inputStream else check.errorStream
+                    val checkBody = checkStream.bufferedReader().use { it.readText() }
+                    check.disconnect()
+                    if (checkCode !in 200..299) throw Exception("اسٹیٹس چیک ناکام (HTTP " + checkCode + ")")
+                    val job = JSONObject(checkBody)
+                    when (job.optString("status")) {
+                        "completed" -> {
+                            val outputValue = job.opt("output")
+                            val outputJson = if (outputValue is JSONObject) outputValue else JSONObject(outputValue?.toString() ?: "{}")
+                            val filePath = outputJson.optString("video")
+                            val fileName = filePath.substringAfterLast("/")
+                            if (fileName.isBlank() || !fileName.endsWith(".mp4")) throw Exception("ویڈیو فائل نہیں ملی")
+                            videoUrl = endpoint() + "/videos/" + fileName
+                            finished = true
+                            break
+                        }
+                        "failed" -> throw Exception(job.optString("error", "ویڈیو بنانے میں خرابی"))
+                    }
+                    runOnUiThread { status.text = "ویڈیو تیار ہو رہی ہے... " + ((attempt + 1) * 3) + " سیکنڈ" }
+                }
+                if (!finished) throw Exception("ویڈیو بنانے میں زیادہ وقت لگ رہا ہے؛ Job ID: " + jobId)
+            } catch (e: Exception) {
+                error = e.message ?: "ویڈیو نہیں بن سکی"
+            }
+            runOnUiThread {
+                if (videoUrl != null) {
+                    addBubble("✅ ویڈیو تیار ہوگئی۔ نیچے پلے کریں۔", false)
+                    addVideoPlayer(videoUrl!!)
+                    status.text = "ویڈیو مکمل ہوگئی"
+                } else {
+                    addBubble("ویڈیو بنانے میں مسئلہ: " + error, false)
+                    status.text = "ویڈیو مکمل نہیں ہو سکی"
+                }
+                busy = false
+                send.isEnabled = true
+                videoButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun addVideoPlayer(address: String) {
+        val player = VideoView(this)
+        val controls = MediaController(this)
+        controls.setAnchorView(player)
+        player.setMediaController(controls)
+        player.setVideoURI(Uri.parse(address))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 12)
+            addView(player, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels * 0.52f).toInt()))
+        }
+        transcript.addView(row, LinearLayout.LayoutParams(-1, -2))
+        player.setOnPreparedListener { player.start() }
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || busy) return
